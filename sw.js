@@ -1,7 +1,7 @@
 /* TEKZAH متابعة — keeps the app itself on the phone (works with no internet). Data is NOT cached here (the app keeps it, encrypted). */
-const CACHE = "tz-app-v1";
-const FILES = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-180.png",
-               "fonts/Cairo-Regular.ttf", "fonts/Cairo-Bold.ttf", "fonts/Cairo-ExtraBold.ttf"];
+const CACHE = "tz-app-v2";
+const FILES = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-180.png",
+               "Cairo-Regular.ttf", "Cairo-Bold.ttf", "Cairo-ExtraBold.ttf"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
