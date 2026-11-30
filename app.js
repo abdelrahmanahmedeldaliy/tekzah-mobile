@@ -460,14 +460,13 @@ function scrAlerts() {
 }
 
 function scrSettings() {
-  const th = ls.get(LS.theme, "auto"); const pin = !!ls.get(LS.pin);
+  const pin = !!ls.get(LS.pin);
   return `<div class="screen">${topBar("الإعدادات", "")}
   <div class="body" style="padding-top:4px">
     <div class="card"><h3>${ic("link", 18)} الربط بالبرنامج</h3>
       <div class="kv"><span>الشركة</span><span>${esc(S.d ? S.d.company : "—")}</span></div><div class="kv"><span>آخر بيانات من البرنامج</span><span>${S.d ? esc(dShort(S.d.at)) + " " + esc(clock(S.d.at)) : "—"}</span></div>
       <div class="kv"><span>آخر تحديث على الموبايل</span><span>${S.got ? esc(clock(S.got)) + " · " + ago(S.got) : "—"}</span></div>
       <button class="btn sec" style="margin-top:8px" onclick="pull(true)">${ic("refresh", 18)} حدّث دلوقتي</button></div>
-    <div class="card"><h3>${ic("moon", 18)} الشكل</h3><div class="chips">${[["auto", "تلقائي"], ["light", "فاتح"], ["dark", "غامق"]].map(([k, n]) => `<button class="chip ${th === k ? "on" : ""}" onclick="setTheme('${k}')">${n}</button>`).join("")}</div></div>
     <div class="card"><div class="row">${ic("lock", 18)}<div class="sp"><b style="font-size:14px">قفل بالرقم السري</b><br><small class="mute">التطبيق يطلب رقم من 4 أرقام كل ما يتفتح</small></div>
       <button class="switch ${pin ? "on" : ""}" onclick="${pin ? "pinOff()" : "pinSetup()"}"></button></div></div>
     <div class="card"><h3>${ic("alert", 18)} فصل الموبايل</h3><small class="mute">بيمسح البيانات والربط من الموبايل ده. علشان ترجع تربطه امسح الكود من البرنامج تاني.</small>
@@ -496,9 +495,10 @@ let _view = null;
 function current() { return S.stack.length ? S.stack[S.stack.length - 1] : null; }
 function render() {
   const app = $("#app"); if (!app) return;
-  if (S.locked) { app.innerHTML = lockScreen(); return; }
-  if (!S.cfg) { app.innerHTML = scrPair(S.pairMsg); return; }
+  if (S.locked) { topColor(true); app.innerHTML = lockScreen(); return; }
+  if (!S.cfg) { topColor(false); app.innerHTML = scrPair(S.pairMsg); return; }
   if (!S.d) {
+    topColor(false);
     app.innerHTML = S.loading ? `<div class="pair"><img class="logo" src="icon-192.png"><h1>بيجيب بياناتك…</h1><div class="spin" style="margin:0 auto;border-color:var(--line);border-top-color:var(--gold)"></div></div>`
       : S.err === "nodata" ? `<div class="pair"><img class="logo" src="icon-192.png"><h1>مستني أول بيانات</h1><p>البرنامج لسه مرفعش البيانات. اتأكد إن البرنامج مفتوح على الكمبيوتر الرئيسي ومتوصل بالإنترنت، وبعدين دوس تحديث.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} تحديث</button><button class="btn sec" onclick="unlink()">ربط بكود تاني</button></div>`
       : S.err === "key" ? scrPair("الكود ده اتغيّر على البرنامج — امسح الكود الجديد")
@@ -506,10 +506,17 @@ function render() {
     return;
   }
   const c = current(); const y = window.scrollY;
+  topColor(!c && S.tab === "home" && !S.locked);
   try { app.innerHTML = c ? c.fn() : (ROUTES[S.tab] || scrHome)(); }
   catch (e) { console.error(e); app.innerHTML = `<div class="pair"><h1>حصلت مشكلة في العرض</h1><p class="mute">${esc(e.message)}</p><button class="btn" onclick="S.stack=[];tab('home')">الرئيسية</button></div>`; }
   if (_view === (c ? c.key : S.tab)) window.scrollTo(0, y); else window.scrollTo(0, 0);
   _view = c ? c.key : S.tab;
+}
+/* iPhone draws the status bar area from the page colour: dark green above the green header, light above the light screens (no white haze) */
+function topColor(dark) {
+  const col = dark ? "#042C25" : "#F3F6F5"; const bg = dark ? "linear-gradient(#042C25 0 50%, #F3F6F5 50% 100%) #042C25" : col;
+  document.documentElement.style.background = bg; document.body.style.background = "transparent";
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", col);
 }
 function refreshTopState() { const b = document.querySelector(".top .ibtn:last-child"); if (b) b.classList.toggle("spinning", S.loading); }
 function tab(k) { S.stack = []; S.tab = k; history.replaceState({ d: 0 }, ""); render(); }
@@ -550,7 +557,7 @@ async function shareText(t) {
 }
 
 /* ================================================================= settings actions */
-function applyTheme() { const t = ls.get(LS.theme, "auto"); if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); }
+function applyTheme() { document.documentElement.setAttribute("data-theme", "light"); }      // always light (owner 2026-11-30)
 function setTheme(t) { ls.set(LS.theme, t); applyTheme(); render(); }
 function unlink() { if (!confirm("متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return; [LS.cfg, LS.data, LS.at, LS.got, LS.pin].forEach(ls.del); S.cfg = null; S.d = null; S.stack = []; render(); }
 function pasteLink() { const c = cfgFromText($("#paste").value); if (!c) { toast("اللينك مش صحيح"); return; } S.cfg = c; S.pairMsg = ""; render(); pull(); }
