@@ -1,5 +1,5 @@
 /* TEKZAH متابعة — keeps the app itself on the phone (works with no internet). Data is NOT cached here (the app keeps it, encrypted). */
-const CACHE = "tz-app-v4";
+const CACHE = "tz-app-v5";
 const FILES = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-180.png",
                "Cairo-Regular.ttf", "Cairo-Bold.ttf", "Cairo-ExtraBold.ttf"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
@@ -11,5 +11,19 @@ self.addEventListener("fetch", e => {
     const net = fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return r; })
       .catch(() => hit || caches.match("index.html"));
     return hit || net;
+  }));
+});
+
+/* phone notifications sent by the main PC (owner 2026-11-30) */
+self.addEventListener("push", e => {
+  let m = {}; try { m = e.data ? e.data.json() : {}; } catch (x) { m = { b: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(m.t || "TEKZAH — تحديثات جديدة", {
+    body: m.b || "فيه تحديثات جديدة على البرنامج", icon: "icon-192.png", badge: "icon-192.png", tag: m.tag || "tz", renotify: true, dir: "rtl", lang: "ar", data: { url: "./" } }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
+    for (const w of ws) if ("focus" in w) return w.focus();
+    return self.clients.openWindow("./");
   }));
 });

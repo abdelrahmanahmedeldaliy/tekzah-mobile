@@ -5,7 +5,7 @@
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
 const VERSION = "1.0.0";
-const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui" };
+const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push" };
 
 /* ================================================================= helpers */
 const $ = (s, r = document) => r.querySelector(s);
@@ -460,9 +460,15 @@ function scrAlerts() {
 }
 
 function scrSettings() {
-  const pin = !!ls.get(LS.pin);
+  const pin = !!ls.get(LS.pin); const pm = ls.get(LS.push, ""); const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const modes = [["each", "كل تحديث"], ["hour", "ملخص كل ساعة"], ["day", "مرة في اليوم"]];
   return `<div class="screen">${topBar("الإعدادات", "")}
   <div class="body" style="padding-top:4px">
+    <div class="card"><div class="row">${ic("bell", 18)}<div class="sp"><b style="font-size:14px">إشعار لما تحصل تحديثات</b><br><small class="mute">يوصلك إشعار حتى والتطبيق مقفول لما يتسجّل جديد على البرنامج (فواتير، تحصيلات، شيكات)</small></div>
+      <button class="switch ${pm ? "on" : ""}" onclick="${pm ? "pushOff()" : "pushOn('each')"}"></button></div>
+      ${pm ? `<div class="chips" style="margin-top:10px">${modes.map(([k, n]) => `<button class="chip ${pm === k ? "on" : ""}" onclick="pushOn('${k}')">${n}</button>`).join("")}</div>` : ""}
+      ${ios && !standalone ? `<div class="ban info" style="margin-top:10px">على آيفون: الإشعارات بتشتغل بس لو التطبيق متثبّت على الشاشة الرئيسية (زرار المشاركة ← Add to Home Screen) وتفتحه من هناك.</div>` : ""}</div>
     <div class="card"><h3>${ic("link", 18)} الربط بالبرنامج</h3>
       <div class="kv"><span>الشركة</span><span>${esc(S.d ? S.d.company : "—")}</span></div><div class="kv"><span>آخر بيانات من البرنامج</span><span>${S.d ? esc(dShort(S.d.at)) + " " + esc(clock(S.d.at)) : "—"}</span></div>
       <div class="kv"><span>آخر تحديث على الموبايل</span><span>${S.got ? esc(clock(S.got)) + " · " + ago(S.got) : "—"}</span></div>
@@ -559,8 +565,37 @@ async function shareText(t) {
 /* ================================================================= settings actions */
 function applyTheme() { document.documentElement.setAttribute("data-theme", "light"); }      // always light (owner 2026-11-30)
 function setTheme(t) { ls.set(LS.theme, t); applyTheme(); render(); }
-function unlink() { if (!confirm("متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return; [LS.cfg, LS.data, LS.at, LS.got, LS.pin].forEach(ls.del); S.cfg = null; S.d = null; S.stack = []; render(); }
+function unlink() { if (!confirm("متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return; if (ls.get(LS.push)) pushOff(); [LS.cfg, LS.data, LS.at, LS.got, LS.pin].forEach(ls.del); S.cfg = null; S.d = null; S.stack = []; render(); }
 function pasteLink() { const c = cfgFromText($("#paste").value); if (!c) { toast("اللينك مش صحيح"); return; } S.cfg = c; S.pairMsg = ""; render(); pull(); }
+
+/* ---- notifications (Web Push). The main PC sends them; the phone only registers here. */
+async function rpc(fn, body) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.text()).slice(0, 200)); return r;
+}
+async function pushOn(mode) {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (ios && !standalone) { toast("ثبّت التطبيق على الشاشة الرئيسية الأول وافتحه من هناك"); return; }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { toast("الموبايل ده مش بيدعم الإشعارات"); return; }
+  if (!S.d || !S.d.vapid) { toast("حدّث البرنامج على الكمبيوتر الأول"); return; }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("لازم توافق على الإشعارات من إعدادات الموبايل"); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(S.d.vapid) });
+    const j = sub.toJSON();
+    await rpc("tz_sub_set", { p_box: S.cfg.b, p_endpoint: j.endpoint, p_sub: JSON.stringify(j), p_mode: mode });
+    ls.set(LS.push, mode); toast(mode === "each" ? "هيوصلك إشعار مع كل تحديث ✓" : mode === "hour" ? "هيوصلك ملخص كل ساعة ✓" : "هيوصلك ملخص اليوم بالليل ✓"); render();
+  } catch (e) { console.error(e); toast("مقدرناش نفعّل الإشعارات — اتأكد من النت وجرّب تاني"); }
+}
+async function pushOff() {
+  try {
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (sub) { const ep = sub.endpoint; await sub.unsubscribe(); await rpc("tz_sub_del", { p_endpoint: ep }).catch(() => {}); }
+  } catch (e) {}
+  ls.del(LS.push); toast("اتقفلت الإشعارات"); render();
+}
 
 /* ---- PIN lock (hash stored, never the PIN itself) */
 async function h(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("tz|" + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
