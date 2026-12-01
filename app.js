@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.1.1";
+const VERSION = "1.1.3";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev" };
 const SUPPORT_WA = "201226898361";            // Tekzah: activation requests
 
@@ -157,8 +157,10 @@ async function devPoll() {
   render(); _pollT = setTimeout(devPoll, st === "net" ? 20000 : 8000);
 }
 async function sendAct() {
-  const v = ($("#act") || {}).value || ""; const d = dev(); if (!d || !v.trim()) { toast("الصق كود التفعيل"); return; }
-  try { await rpc("tz_dev_act", { p_box: d.b, p_code: d.code, p_act: v.trim() }); toast("اتبعت — بيتفعّل خلال دقيقة"); devPoll(); }
+  const raw = ($("#act") || {}).value || ""; const d = dev(); if (!d || !raw.trim()) { toast("الصق كود التفعيل"); return; }
+  const m = raw.toUpperCase().replace(/\s+/g, "").match(/M\d{6}-[A-Z2-7][A-Z2-7-]{20,}/);          // the code inside a whole pasted message
+  if (!m) { toast("ده مش كود تفعيل — انسخ السطر اللي بيبدأ بـ M"); return; }
+  try { await rpc("tz_dev_act", { p_box: d.b, p_code: d.code, p_act: m[0] }); toast("اتبعت — بيتفعّل خلال دقيقة"); S.devSt = "pending"; devPoll(); }
   catch (e) { toast("مفيش إنترنت — جرّب تاني"); }
 }
 function actWa() {
@@ -189,6 +191,16 @@ async function pull(manual) {
   if (!S.cfg || S.loading) return; S.loading = true; S.err = ""; refreshTopState();
   try {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+    if (S.d && S.at && !S.noVer) {                    // ask «anything new?» first (a few bytes) — download the data only when it changed
+      const v = await fetch(`${SB_URL}/rest/v1/rpc/tz_ver`, { method: "POST", signal: ctl.signal, cache: "no-store",
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: S.cfg.b }) });
+      if (v.ok) {
+        const at = await v.json();
+        if (at && new Date(at).getTime() === new Date(S.at).getTime()) {
+          clearTimeout(tm); S.online = true; S.got = new Date().toISOString(); ls.set(LS.got, S.got); if (manual) toast("البيانات محدّثة ✓"); return;
+        }
+      } else if (v.status === 404) S.noVer = true;      // tz_ver not on Supabase yet: old way
+    }
     const r = await fetch(`${SB_URL}/rest/v1/rpc/tz_get`, { method: "POST", signal: ctl.signal, cache: "no-store",
       headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: S.cfg.b }) });
     clearTimeout(tm);
