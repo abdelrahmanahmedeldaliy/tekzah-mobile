@@ -4,8 +4,9 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.0.0";
-const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push" };
+const VERSION = "1.1.0";
+const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev" };
+const SUPPORT_WA = "201226898361";            // Tekzah: activation requests
 
 /* ================================================================= helpers */
 const $ = (s, r = document) => r.querySelector(s);
@@ -64,7 +65,9 @@ const I = {  // line icons
   arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>', arrowDn: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5h.01"/>', check: '<path d="M20 6 9 17l-5-5"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>', link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
-  x: '<path d="M6 6l12 12M18 6 6 18"/>', cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 3.5h3l2.6 12h11l2-8.5H6.5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>', eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="m3 3 18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',
+  receipt: '<path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>', cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 3.5h3l2.6 12h11l2-8.5H6.5"/>',
 };
 const ic = (n, size = 20, color = "currentColor", sw = 1.8) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${I[n] || ""}</svg>`;
 
@@ -83,17 +86,96 @@ async function unseal(text, keyB64) {
   const stream = new Blob([plainBuf]).stream().pipeThrough(new DecompressionStream("deflate"));
   return JSON.parse(await new Response(stream).text());
 }
+/* ---- activation (2026-12-01): the QR code holds #P.box.pair (NO data key). The phone registers with its own key pair and waits;
+   after Tekzah activates it, the main PC hands it the data key wrapped for this phone only (ECDH P-256 + HKDF + AES-GCM). */
+const dev = () => { try { return JSON.parse(ls.get(LS.dev, "null")); } catch (e) { return null; } };
 function readCfg() {
   const h = location.hash.slice(1);
-  if (h && /^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}$/.test(h)) {
-    const [b, k] = h.split("."); ls.set(LS.cfg, JSON.stringify({ b, k })); history.replaceState(null, "", location.pathname + location.search);
-    return { b, k, fresh: true };
-  }
+  const m = h.match(/^P\.([A-Za-z0-9_-]{20,})\.([A-Za-z0-9_-]{16,})$/);
+  if (m) { history.replaceState(null, "", location.pathname + location.search); startPair(m[1], m[2]); }
   try { return JSON.parse(ls.get(LS.cfg, "null")); } catch (e) { return null; }
 }
 function cfgFromText(t) {
-  const m = String(t || "").match(/#?([A-Za-z0-9_-]{20,})\.([A-Za-z0-9_-]{40,})/);
-  if (!m) return null; const c = { b: m[1], k: m[2] }; ls.set(LS.cfg, JSON.stringify(c)); return c;
+  const m = String(t || "").match(/#?P\.([A-Za-z0-9_-]{20,})\.([A-Za-z0-9_-]{16,})/);
+  if (!m) return false; startPair(m[1], m[2]); return true;
+}
+const ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const b64e = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function phoneCode(pubRaw) { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", pubRaw)); return [...h.slice(0, 6)].map(x => ALPHA[x % ALPHA.length]).join(""); }
+const devName = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : "موبايل"; };
+async function startPair(b, p) {
+  let d = dev();
+  if (!d || d.b !== b) {
+    const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const pub = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey)); const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+    d = { b, p, pub: b64e(pub), jwk, code: await phoneCode(pub), name: devName(), st: "new" };
+  } else d.p = p;
+  ls.set(LS.dev, JSON.stringify(d));
+  if (S.cfg && S.cfg.b !== b) { [LS.cfg, LS.data, LS.at, LS.got].forEach(ls.del); S.cfg = null; S.d = null; }
+  render(); await devRegister(); devPoll();
+}
+async function devRegister() {
+  const d = dev(); if (!d || d.st === "sent") return;
+  try { await rpc("tz_dev_req", { p_box: d.b, p_pair: d.p, p_code: d.code, p_pub: d.pub, p_name: d.name }); d.st = "sent"; ls.set(LS.dev, JSON.stringify(d)); S.devErr = ""; }
+  catch (e) { S.devErr = /bad pair/.test(String(e.message)) ? "pair" : "net"; }
+  render();
+}
+async function unwrapKey(wrapped, d) {
+  const raw = b64u(wrapped.slice(3)); const ep = raw.slice(0, 65), iv = raw.slice(65, 77), ct = raw.slice(77);
+  const priv = await crypto.subtle.importKey("jwk", d.jwk, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  const epk = await crypto.subtle.importKey("raw", ep, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const bits = await crypto.subtle.deriveBits({ name: "ECDH", public: epk }, priv, 256);
+  const hk = await crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
+  const kek = await crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(`TZ-WRAP|${d.b}|${d.code}`) }, hk, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return b64e(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, kek, ct)));
+}
+/* asks Supabase whether this phone is active; returns "active" (and stores the key) / "pending" / "expired" / "bad" / "gone" / "net" */
+async function devCheck() {
+  const d = dev(); if (!d) return "gone";
+  try {
+    if (d.st !== "sent") await devRegister();
+    const rows = await (await rpc("tz_dev_get", { p_box: d.b, p_code: d.code, p_pub: d.pub })).json(); const r = rows && rows[0];
+    if (!r) { d.st = "new"; ls.set(LS.dev, JSON.stringify(d)); return "gone"; }
+    d.until = r.until || ""; ls.set(LS.dev, JSON.stringify(d));
+    if (r.status === "active" && r.wrapped) {
+      const k = await unwrapKey(r.wrapped, d);
+      if (!S.cfg || S.cfg.k !== k || S.cfg.b !== d.b) { S.cfg = { b: d.b, k }; ls.set(LS.cfg, JSON.stringify(S.cfg)); }
+      return "active";
+    }
+    return r.status || "pending";
+  } catch (e) { return "net"; }
+}
+let _pollT = null;
+async function devPoll() {
+  clearTimeout(_pollT); if (S.cfg && S.d) return;
+  const st = await devCheck(); S.devSt = st;
+  if (st === "active") { toast("اتفعّل الموبايل ✓"); render(); pull(); return; }
+  render(); _pollT = setTimeout(devPoll, st === "net" ? 20000 : 8000);
+}
+async function sendAct() {
+  const v = ($("#act") || {}).value || ""; const d = dev(); if (!d || !v.trim()) { toast("الصق كود التفعيل"); return; }
+  try { await rpc("tz_dev_act", { p_box: d.b, p_code: d.code, p_act: v.trim() }); toast("اتبعت — بيتفعّل خلال دقيقة"); devPoll(); }
+  catch (e) { toast("مفيش إنترنت — جرّب تاني"); }
+}
+function actWa() {
+  const d = dev(); if (!d) return; const c = `${d.code.slice(0, 3)}-${d.code.slice(3)}`;
+  const t = `طلب تفعيل تطبيق TEKZAH متابعة\nكود الموبايل: ${c}\nالجهاز: ${d.name}\nرقم الربط: ${d.b}`;
+  location.href = `https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(t)}`;
+}
+function scrWait() {
+  const d = dev(); const c = d ? `${d.code.slice(0, 3)}-${d.code.slice(3)}` : "";
+  const st = S.devSt; const msg = S.devErr === "pair" ? "الكود اللي اتمسح قديم — امسح الكود اللي ظاهر دلوقتي على البرنامج" : st === "bad" ? "كود التفعيل ده مش صحيح للموبايل ده — اتأكد إنك نسخته كامل"
+    : st === "expired" ? "مدة تفعيل الموبايل ده خلصت — كلّم تكزه للتجديد" : st === "gone" && d && d.st === "sent" ? "الموبايل ده اتفصل من البرنامج — امسح الكود تاني" : S.devErr === "net" || st === "net" ? "مفيش إنترنت — هيحاول لوحده" : "";
+  return `<div class="pair"><div class="steps2"><span class="ok">✓ مسح الكود</span><span class="on">التفعيل</span><span>البيانات</span></div>
+    <img class="logo" src="icon-192.png" alt=""><h1>الموبايل ده مستني التفعيل</h1>
+    <p>ابعت الكود ده لـ تكزه علشان يتفعّل — ومحدش يشوف أي بيانات قبل التفعيل.</p>
+    ${msg ? `<div class="ban ${st === "net" || S.devErr === "net" ? "warn" : "err"}">${ic("alert", 18)} ${esc(msg)}</div>` : ""}
+    <div class="pcode">${esc(c)}</div>
+    <button class="btn" onclick="actWa()">${ic("wa", 18)} ابعت الكود لتكزه واتساب</button>
+    <div class="card"><small class="mute">لو وصلك كود التفعيل، الصقه هنا:</small><input class="field" id="act" placeholder="M…" style="margin-top:6px;direction:ltr;text-align:center">
+      <button class="btn sec" style="margin-top:8px" onclick="sendAct()">${ic("lock", 18)} تفعيل</button></div>
+    <small class="mute" style="text-align:center">${ic("lock", 12)} مفتاح فك تشفير البيانات بيوصل للموبايل ده بس، وبعد التفعيل بس.</small>
+    <button class="btn sec" onclick="unlink()">إلغاء</button></div>`;
 }
 async function loadCache() {
   const t = ls.get(LS.data); if (!t || !S.cfg) return false;
@@ -116,8 +198,17 @@ async function pull(manual) {
     S.got = new Date().toISOString(); ls.set(LS.got, S.got);
     if (manual) toast("اتحدّثت البيانات ✓");
   } catch (e) {
-    S.online = false; S.err = e && e.name === "OperationError" ? "key" : "net";
-    if (manual) toast(S.err === "key" ? "الكود اتغيّر — امسح الكود الجديد" : "مفيش إنترنت — بتعرض آخر بيانات");
+    const keyErr = e && e.name === "OperationError";
+    if (keyErr && dev() && !S._rekey) {                        // the main PC changed the data key: fetch the one handed to this phone
+      S._rekey = true; S.loading = false; const st = await devCheck(); S._rekey = false;
+      if (st === "active") return pull(manual);
+      S.devSt = st; if (st !== "net") { S.err = "gone"; [LS.cfg, LS.data].forEach(ls.del); S.cfg = null; S.d = null; devPoll(); }
+    }
+    if (keyErr && !dev()) {                                     // linked before activation existed (old QR): scan the new code
+      [LS.cfg, LS.data, LS.at, LS.got].forEach(ls.del); S.cfg = null; S.d = null; S.pairMsg = "اتغيّرت طريقة الربط — امسح الكود الجديد من البرنامج وفعّل الموبايل";
+    }
+    S.online = keyErr; S.err = S.err === "gone" ? "gone" : keyErr ? "key" : "net";
+    if (manual) toast(S.err === "key" ? "مستني المفتاح الجديد من البرنامج" : S.err === "gone" ? "الموبايل محتاج تفعيل" : "مفيش إنترنت — بتعرض آخر بيانات");
   } finally { S.loading = false; render(); }
 }
 
@@ -180,7 +271,7 @@ function topBar(title, sub, opts = {}) {
 function syncLine() {
   if (!S.d) return "";
   if (S.loading) return `<div class="sync">${ic("refresh", 13, "#BFE3CD")} بيحدّث…</div>`;
-  if (S.err === "key") return `<div class="sync off">${ic("alert", 13, "#FCD9A8")} الكود اتغيّر على البرنامج — امسح الكود الجديد من الإعدادات</div>`;
+  if (S.err === "key") return `<div class="sync off">${ic("alert", 13, "#FCD9A8")} مستني المفتاح الجديد من البرنامج — بتعرض آخر بيانات</div>`;
   if (!S.online) return `<div class="sync off">${ic("cloudoff", 13, "#FCD9A8")} مفيش إنترنت — بتعرض آخر بيانات: ${esc(dShort(S.d.at))} ${esc(clock(S.d.at))}</div>`;
   const age = (Date.now() - new Date(S.d.at).getTime()) / 6e4;
   const pcNote = age > 30 ? ` · آخر رفع من البرنامج ${ago(S.d.at)}` : "";
@@ -227,8 +318,6 @@ function scrHome() {
     <button class="ibtn" onclick="open_alerts()">${ic("bell", 20, "#fff")}${k.alerts ? `<span class="dot">${k.alerts > 99 ? "99+" : k.alerts}</span>` : ""}</button>
     <button class="ibtn ${S.loading ? "spinning" : ""}" onclick="pull(true)">${ic("refresh", 20, "#fff")}</button></div>
     ${syncLine()}
-    <div class="hero" onclick="open_tr()"><small>إجمالي الخزنة والبنوك</small><b>${money(k.tr)} <span style="font-size:16px">ج</span></b>
-      <div class="row2"><span>${ic("wallet", 14, "#CFE3DB")} خزنة ${money((d.trt || {}).cash || 0)}</span><span>${ic("bank", 14, "#CFE3DB")} بنوك ${money((d.trt || {}).bank || 0)}</span>${(d.trt || {}).wallet ? `<span>محافظ ${money(d.trt.wallet)}</span>` : ""}</div></div>
   </div>
   <div class="body">
     ${!S.online && S.d ? `<div class="ban warn">${ic("cloudoff", 18)}<div>إنت أوفلاين دلوقتي. كل اللي قدامك محفوظ على الموبايل، وهيتحدّث لوحده أول ما النت يرجع.</div></div>` : ""}
@@ -252,7 +341,15 @@ function scrHome() {
       ${tile("open_tr()", "bank", "الخزنة والبنوك", "#0B6B53")}${tile("open_sups()", "truck", "الموردين", "#A4691A")}${tile("open_inv()", "doc", "الفواتير", "#2C5BA8")}
       ${tile("open_rep()", "chart", "التقارير", "#7A4FB5")}${tile("open_prod()", "factory", "الإنتاج", "#0E7C86")}${tile("open_alerts()", "bell", "التنبيهات", "#B4432F", k.alerts)}
     </div>
+    ${liqCard(d, k)}
   </div>${nav()}</div>`;
+}
+/* treasury + banks total: at the bottom of the home screen, hidden until the eye is tapped (owner 2026-12-01, privacy) */
+function liqCard(d, k) {
+  const on = !!S.showTr; const t = d.trt || {}; const hide = "••••••";
+  return `<div class="liq"><div class="sp" onclick="${on ? "open_tr()" : ""}"><small>إجمالي الخزنة والبنوك</small><b>${on ? money(k.tr) : hide} <span style="font-size:15px">ج</span></b>
+    ${on ? `<div class="row2"><span>${ic("wallet", 13, "#CFE3DB")} خزنة ${money(t.cash || 0)}</span><span>${ic("bank", 13, "#CFE3DB")} بنوك ${money(t.bank || 0)}</span>${t.wallet ? `<span>محافظ ${money(t.wallet)}</span>` : ""}</div>` : ""}</div>
+    <button class="eye" onclick="S.showTr=!S.showTr;render()" aria-label="إظهار">${ic(on ? "eyeoff" : "eye", 22, "#fff")}</button></div>`;
 }
 function tile(on, icon, name, col, badge) {
   return `<button class="tile" onclick="${on}">${badge ? `<span class="badge">${badge}</span>` : ""}<span class="ti" style="background:${col}18;color:${col}">${ic(icon, 22)}</span>${name}</button>`;
@@ -308,16 +405,21 @@ function partyScreen(kind, id) {
       <div class="kpi"><small>${isC ? "التحصيلات" : "المدفوع"}</small><b style="font-size:15px" class="up">${money(p.p)}</b></div>
       <div class="kpi"><small>${isC ? "القطع" : "الكميات"}</small><b style="font-size:15px">${money(p.q)}</b></div></div>
     ${isC && p.ag && p.b > 0.5 ? agingCard(p.ag) : ""}
-    <div class="card"><h3>${ic("doc", 18)} كشف الحساب <span class="mute" style="font-size:11.5px;font-weight:400;margin-right:auto">آخر ${rows.length} حركة</span></h3>
-      ${groups.map(g => `<div class="stmt-month">${mName(g.m)}</div>${g.rows.map(r => stRow(r)).join("")}`).join("") || `<div class="empty">مفيش حركات</div>`}</div>
+    <div class="card"><h3>${ic("doc", 18)} كشف الحساب <span class="mute" style="font-size:11.5px;font-weight:400;margin-right:auto">${S.d.ssn && S.d.ssn.length ? "موسم " + esc(S.d.ssn[0]) : rows.length + " حركة"}</span></h3>
+      ${isC ? `<div class="chips" style="margin:2px 0 6px"><button class="chip ${S.ui.sdisc !== "n" ? "on" : ""}" onclick="setUi('sdisc','y')">بالخصم</button><button class="chip ${S.ui.sdisc === "n" ? "on" : ""}" onclick="setUi('sdisc','n')">من غير خصم</button></div>` : ""}
+      ${groups.map(g => `<div class="stmt-month">${mName(g.m)}</div>${g.rows.map(r => stRow(r, kind, id)).join("")}`).join("") || `<div class="empty">مفيش حركات</div>`}</div>
+    <button class="btn" onclick="shareDoc('st','${kind}',${id})">${ic("wa", 18)} ابعت الكشف ${isC ? "للعميل" : "للمورد"} (صورة)</button>
   </div></div>`;
 }
-function stRow(r) {
-  const d = pd(r[0]); const debit = r[5], credit = r[6]; const isPay = credit > 0.004 && debit <= 0.004;
-  const what = r[2] ? `${isPay ? "إيصال" : "فاتورة"} ${esc(r[2])}` : ""; const qty = r[3] ? `${nf2.format(r[3])} × ${nf2.format(r[4])}` : "";
-  return `<div class="st"><div class="d">${d ? `<b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small>` : `<b>—</b>`}</div>
-    <div class="tx"><div>${esc(r[1])}</div><small>${[what, qty].filter(Boolean).join(" · ")}</small></div>
-    <div class="vl"><b class="${isPay ? "up" : ""}">${money(isPay ? credit : debit, 0, isPay ? "−" : debit ? "+" : "")}</b><small>رصيد ${money(r[7])}</small></div></div>`;
+function stRow(r, kind, pid) {
+  const d = pd(r[0]); const withDisc = S.ui.sdisc !== "n" && r[8] > 0.004;
+  const debit = r[5], credit = r[6]; const isPay = credit > 0.004 && debit <= 0.004;
+  const what = r[2] ? `${isPay ? "إيصال" : r[9] === "n" ? "إشعار" : "فاتورة"} ${esc(r[2])}` : ""; const qty = r[3] ? `${nf2.format(r[3])} × ${nf2.format(withDisc || !r[3] ? r[4] : debit / r[3])}` : "";
+  const disc = withDisc ? `خصم ${nf2.format(r[8])}` : "";
+  if (r[9] === "o") return `<div class="st open"><div class="d"><b>${ic("arrowDn", 15)}</b></div><div class="tx"><div>${esc(r[1])}</div><small>${esc(r[0] ? dLong(r[0]) : "")}</small></div><div class="vl"><b>${money(r[7])}</b><small>رصيد</small></div></div>`;
+  return `<div class="st" ${pid !== undefined && r[2] ? `onclick="openRow('${kind}',${pid},S.d.${kind === "c" ? "cst" : "sst"}[${pid}][${(((kind === "c" ? S.d.cst : S.d.sst) || {})[pid] || []).indexOf(r)}])"` : ""}><div class="d">${d ? `<b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small>` : `<b>—</b>`}</div>
+    <div class="tx"><div>${esc(r[1])}</div><small>${[what, qty, disc].filter(Boolean).join(" · ")}</small></div>
+    <div class="vl"><b class="${isPay ? "up" : ""}">${money(isPay ? credit : withDisc ? debit + r[8] : debit, 0, isPay ? "−" : debit ? "+" : "")}</b><small>رصيد ${money(r[7])}</small></div></div>`;
 }
 
 function scrCheques() {
@@ -405,16 +507,63 @@ function scrTreasury() {
 }
 
 function scrInvoices() {
-  const t = S.ui.it || "s"; const q = norm(S.ui.iq || ""); const all = (t === "s" ? S.d.sinv : S.d.pinv) || [];
+  const t = S.ui.it || "s"; const q = norm(S.ui.iq || "");
+  const chips = [["s", "فواتير المبيعات"], ["p", "فواتير المشتريات"], ["rc", "سندات القبض"], ["rs", "سندات الصرف"]];
+  const head = `<div class="chips">${chips.map(([k, n]) => `<button class="chip ${t === k ? "on" : ""}" onclick="setUi('it','${k}')">${n}</button>`).join("")}</div>`;
+  if (t === "rc" || t === "rs") {
+    const kind = t === "rc" ? "c" : "s"; const parties = kind === "c" ? S.d.cust : S.d.sup; const pn = id => ((parties || []).find(x => x.id == id) || {}).n || "";
+    const rows = (S.d.rcp || []).map((r, i) => [r, i]).filter(([r]) => r[0] === kind && (!q || norm(pn(r[1]) + " " + r[2]).includes(q)));
+    const tot = rows.reduce((a, [r]) => a + r[5], 0);
+    return `<div class="screen">${topBar("الفواتير والسندات", "")}<div class="body" style="padding-top:4px">${head}
+      <div class="search">${ic("search", 18, "var(--mute)")}<input placeholder="${kind === "c" ? "عميل" : "مورد"} أو رقم السند" value="${esc(S.ui.iq || "")}" oninput="qInput('iq', this.value)"></div>
+      <div class="sumbar"><span>${rows.length} سند</span><span>الإجمالي <b class="${kind === "c" ? "up" : "dn"}">${money(tot)}</b> ج</span></div>
+      <div class="card">${rows.slice(0, 250).map(([r, i]) => `<div class="li" onclick="open_rcp(${i})"><span class="av">${ic("receipt", 18)}</span>
+        <div class="tx"><div>${esc(pn(r[1]))}</div><small>${kind === "c" ? "سند قبض" : "سند صرف"} ${esc(r[2])} · ${esc(dShort(r[3]))} · ${esc(r[4])}</small></div>
+        <div class="vl"><b class="${kind === "c" ? "up" : "dn"}">${money(r[5])}</b></div></div>`).join("") || `<div class="empty">مفيش سندات</div>`}</div></div></div>`;
+  }
+  const all = (t === "s" ? S.d.sinv : S.d.pinv) || [];
   const rows = all.filter(r => !q || norm(r[2] + " " + r[0]).includes(q)); const tot = rows.reduce((a, r) => a + r[3], 0);
-  return `<div class="screen">${topBar("الفواتير", "آخر الفواتير المسجلة")}
-  <div class="body" style="padding-top:4px">
-    <div class="chips"><button class="chip ${t === "s" ? "on" : ""}" onclick="setUi('it','s')">المبيعات</button><button class="chip ${t === "p" ? "on" : ""}" onclick="setUi('it','p')">المشتريات</button></div>
+  return `<div class="screen">${topBar("الفواتير والسندات", "")}
+  <div class="body" style="padding-top:4px">${head}
     <div class="search">${ic("search", 18, "var(--mute)")}<input placeholder="${t === "s" ? "عميل" : "مورد"} أو رقم فاتورة" value="${esc(S.ui.iq || "")}" oninput="qInput('iq', this.value)"></div>
     <div class="sumbar"><span>${rows.length} فاتورة</span><span>الإجمالي <b>${money(tot)}</b> ج</span></div>
-    <div class="card">${rows.slice(0, 200).map(r => { const ret = /^P?R/.test(r[0]); return `<div class="li"><span class="av" style="${ret ? "background:var(--dnbg);color:var(--dn)" : ""}">${ic(ret ? "refresh" : t === "s" ? "doc" : "cart", 18)}</span>
+    <div class="card">${rows.slice(0, 200).map(r => { const ret = /^P?R/.test(r[0]); return `<div class="li" onclick="open_invd('${t}','${esc(r[5])}|${esc(r[0])}')"><span class="av" style="${ret ? "background:var(--dnbg);color:var(--dn)" : ""}">${ic(ret ? "refresh" : t === "s" ? "doc" : "cart", 18)}</span>
       <div class="tx"><div>${esc(r[2])}</div><small>${ret ? "مرتجع" : "فاتورة"} ${esc(r[0])} · ${esc(dShort(r[1]))}${r[4] ? ` · ${nf2.format(Math.abs(r[4]))} ${t === "s" ? "قطعة" : "وحدة"}` : ""}</small></div>
       <div class="vl"><b class="${ret ? "dn" : ""}">${money(r[3])}</b></div></div>`; }).join("") || `<div class="empty">مفيش فواتير</div>`}</div>
+  </div></div>`;
+}
+
+/* one invoice in full (owner 2026-12-01): lines, before / after discount, paid, previous and current balance */
+function invDetail(t, key) {
+  const v = ((t === "s" ? S.d.sid : S.d.pid) || {})[key]; if (!v) return scrMissing();
+  const [pid, no, d, lines, prev, cur, pays, lpd, lpa] = v; const isS = t === "s"; const p = ((isS ? S.d.cust : S.d.sup) || []).find(x => x.id == pid) || {};
+  const ret = /^P?R/.test(no); const sg = ret ? -1 : 1;
+  const gross = lines.reduce((a, l) => a + (l[6] + l[5]), 0) * sg, disc = lines.reduce((a, l) => a + l[5], 0) * sg, net = gross - disc, paid = pays.reduce((a, x) => a + x[1], 0);
+  const title = `${ret ? "مرتجع" : isS ? "فاتورة مبيعات" : "فاتورة مشتريات"} ${no}`;
+  return `<div class="screen">${topBar(title, `${esc(p.n || "")} · ${esc(dLong(d))}`)}
+  <div class="body" style="padding-top:4px">
+    <div class="card"><table class="tbl"><tr><th>الصنف</th><th>كمية</th><th>سعر</th>${isS ? "<th>خصم</th>" : ""}<th>إجمالي</th></tr>
+      ${lines.map(l => `<tr><td>${esc(l[0])}${l[1] ? `<small> ${esc(l[1])}</small>` : ""}</td><td>${l[2] ? nf2.format(Math.abs(l[2])) : "—"}</td><td>${l[2] ? nf2.format(l[3]) : "—"}</td>${isS ? `<td>${l[5] ? nf2.format(Math.abs(l[5])) : "—"}</td>` : ""}<td class="n">${nf2.format(Math.abs(l[6]))}</td></tr>`).join("")}</table></div>
+    <div class="card">${disc ? `<div class="kv"><span>الإجمالي قبل الخصم</span><b>${money(gross, 1)}</b></div><div class="kv"><span>الخصم</span><b class="dn">(${money(disc, 1)})</b></div><div class="kv"><span>الصافي</span><b>${money(net, 1)}</b></div>`
+      : `<div class="kv"><span>إجمالي ${ret ? "المرتجع" : "الفاتورة"}</span><b>${money(net, 1)}</b></div>`}
+      ${pays.map(x => `<div class="kv"><span>المدفوع (${esc(payTxt(x))})</span><b class="up">(${money(x[1], 1)})</b></div>`).join("")}
+      <div class="kv"><span>الرصيد السابق</span><b>${money(prev, 1)}</b></div><div class="kv tb"><span>الرصيد الحالي</span><b class="${cur > 0 ? (isS ? "dn" : "am") : "up"}">${money(cur, 1)}</b></div>
+      ${isS && !pays.length && lpa ? `<small class="mute">آخر دفعة: ${nf.format(lpa)} ج بتاريخ ${esc(lpd)}</small>` : ""}</div>
+    <button class="btn" onclick="shareDoc('inv','${t}','${esc(key)}')">${ic("wa", 18)} ابعت${isS ? "ها للعميل" : ""} (صورة)</button>
+  </div></div>`;
+}
+const payTxt = x => [x[0], x[2], x[3] ? "رقم " + x[3] : "", x[4] ? "استحقاق " + x[4] : ""].filter(Boolean).join(" · ");
+function rcpDetail(i) {
+  const r = (S.d.rcp || [])[i]; if (!r) return scrMissing();
+  const isC = r[0] === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == r[1]) || {};
+  return `<div class="screen">${topBar(`${isC ? "سند قبض" : "سند صرف"} ${r[2]}`, `${esc(p.n || "")} · ${esc(dLong(r[3]))}`)}
+  <div class="body" style="padding-top:4px">
+    <div class="card" style="text-align:center;padding:18px"><small class="mute">المبلغ</small><div class="bigamt ${isC ? "up" : "dn"}">${money(r[5], 1)} <span style="font-size:16px">ج</span></div></div>
+    <div class="card">${[["طريقة الدفع", r[4]], ["البنك / الحساب", r[6]], [r[4] === "شيك بنكي" ? "رقم الشيك" : "المرجع", r[7]], ["الاستحقاق", r[8]], ["البيان", r[9]], ["مع فاتورة", r[10]]]
+      .filter(([, v]) => v).map(([k, v]) => `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`).join("")}
+      <div class="kv"><span>الرصيد قبل</span><b>${money(r[11], 1)}</b></div><div class="kv tb"><span>الرصيد بعد</span><b class="${r[12] > 0 ? (isC ? "dn" : "am") : "up"}">${money(r[12], 1)}</b></div>
+      ${r[14] ? `<small class="mute">الدفعة اللي قبلها: ${nf.format(r[14])} ج بتاريخ ${esc(r[13])}</small>` : ""}</div>
+    <button class="btn" onclick="shareDoc('rcp','',${i})">${ic("wa", 18)} ابعته (صورة)</button>
   </div></div>`;
 }
 
@@ -502,12 +651,12 @@ function current() { return S.stack.length ? S.stack[S.stack.length - 1] : null;
 function render() {
   const app = $("#app"); if (!app) return;
   if (S.locked) { topColor(true); app.innerHTML = lockScreen(); return; }
-  if (!S.cfg) { topColor(false); app.innerHTML = scrPair(S.pairMsg); return; }
+  if (!S.cfg) { topColor(false); app.innerHTML = dev() ? scrWait() : scrPair(S.pairMsg); return; }
   if (!S.d) {
     topColor(false);
     app.innerHTML = S.loading ? `<div class="pair"><img class="logo" src="icon-192.png"><h1>بيجيب بياناتك…</h1><div class="spin" style="margin:0 auto;border-color:var(--line);border-top-color:var(--gold)"></div></div>`
       : S.err === "nodata" ? `<div class="pair"><img class="logo" src="icon-192.png"><h1>مستني أول بيانات</h1><p>البرنامج لسه مرفعش البيانات. اتأكد إن البرنامج مفتوح على الكمبيوتر الرئيسي ومتوصل بالإنترنت، وبعدين دوس تحديث.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} تحديث</button><button class="btn sec" onclick="unlink()">ربط بكود تاني</button></div>`
-      : S.err === "key" ? scrPair("الكود ده اتغيّر على البرنامج — امسح الكود الجديد")
+      : S.err === "key" ? (dev() ? scrWait() : scrPair("الكود ده اتغيّر على البرنامج — امسح الكود الجديد"))
       : `<div class="pair"><img class="logo" src="icon-192.png"><h1>مفيش إنترنت</h1><p>أول مرة لازم يكون فيه إنترنت علشان يجيب البيانات. بعد كده بيشتغل من غير نت.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} حاول تاني</button></div>`;
     return;
   }
@@ -534,6 +683,13 @@ const open_sup = id => push("s" + id, () => partyScreen("s", id));
 const open_sups = () => push("sups", () => listScreen("s"));
 const open_tr = () => push("tr", scrTreasury);
 const open_inv = () => push("inv", scrInvoices);
+const open_invd = (t, key) => push("iv" + t + key, () => invDetail(t, key));
+const open_rcp = i => push("rc" + i, () => rcpDetail(i));
+function openRow(kind, pid, r) {          // a statement line -> its invoice / voucher
+  if (r[9] === "i" && r[2]) { const k = `${pid}|${r[2]}`; if (((kind === "c" ? S.d.sid : S.d.pid) || {})[k]) return open_invd(kind === "c" ? "s" : "p", k); }
+  if (r[9] === "p") { const i = (S.d.rcp || []).findIndex(x => x[0] === kind && x[1] == pid && (x[2] === r[2] || false) && x[3] === r[0]); if (i >= 0) return open_rcp(i); }
+  toast("التفاصيل دي على البرنامج بس");
+}
 const open_rep = () => push("rep", scrReports);
 const open_prod = () => push("prod", scrProduction);
 const open_alerts = () => push("alr", scrAlerts);
@@ -562,11 +718,72 @@ async function shareText(t) {
   try { await navigator.clipboard.writeText(t); toast("اتنسخ ✓"); } catch (e) { toast("مقدرناش ننسخ"); }
 }
 
+/* ================================================================= send a document as a picture (owner 2026-12-01)
+   The phone draws the invoice / voucher / statement on a canvas (Arabic shaping by the phone itself) and shares it (WhatsApp …). */
+async function shareDoc(what, t, key) {
+  try {
+    await document.fonts.load("700 20px Cairo"); await document.fonts.load("400 20px Cairo");
+    const doc = what === "st" ? stDoc(t, key) : what === "inv" ? invDoc(t, key) : rcpDoc(key); if (!doc) return;
+    const blob = await drawDoc(doc); const name = doc.file + ".png"; const file = new File([blob], name, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: doc.title, text: doc.text }); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); toast("اتحفظت الصورة — ابعتها من الواتساب");
+  } catch (e) { if (e && e.name === "AbortError") return; console.error(e); toast("مقدرناش نعمل الصورة"); }
+}
+const N2 = v => nf2.format(Math.round((+v || 0) * 100) / 100);
+function stDoc(kind, id) {
+  const isC = kind === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == id); const rows = ((isC ? S.d.cst : S.d.sst) || {})[id] || []; if (!p) return null;
+  const wd = isC && S.ui.sdisc !== "n";
+  const head = wd ? ["التاريخ", "البيان", "مدين", "خصم", "دائن", "الرصيد"] : ["التاريخ", "البيان", "مدين", "دائن", "الرصيد"];
+  const body = rows.map(r => { const deb = r[9] === "o" ? "" : r[5] ? N2(wd ? r[5] + r[8] : r[5]) : ""; const cr = r[6] ? N2(r[6]) : "";
+    const desc = (r[2] && r[9] !== "o" ? (r[9] === "p" ? "سند " : r[9] === "n" ? "" : "فاتورة ") + r[2] + " — " : "") + r[1];
+    return wd ? [r[0] || "", desc, deb, r[8] ? N2(r[8]) : "", cr, N2(r[7])] : [r[0] || "", desc, deb, cr, N2(r[7])]; });
+  const bal = rows.length ? rows[rows.length - 1][7] : p.b;
+  return { file: `كشف_حساب_${p.n}`, title: isC ? "كشف حساب عميل" : "كشف حساب مورد", text: `كشف حساب ${p.n} — الرصيد ${nf.format(bal)} ج`, party: p.n,
+           sub: (S.d.ssn && S.d.ssn.length ? `موسم ${S.d.ssn[0]} · ` : "") + `بتاريخ ${S.d.today || ""}`, head, body, w: wd ? [.15, .37, .13, .1, .12, .13] : [.16, .42, .14, .14, .14],
+           totals: (isC && p.lp ? [["آخر دفعة", `${N2(p.la)} ج — ${p.lp}`]] : []).concat([["الرصيد المستحق", N2(bal) + " ج"]]) };
+}
+function invDoc(t, key) {
+  const v = ((t === "s" ? S.d.sid : S.d.pid) || {})[key]; if (!v) return null; const [pid, no, d, lines, prev, cur, pays] = v; const isS = t === "s";
+  const p = ((isS ? S.d.cust : S.d.sup) || []).find(x => x.id == pid) || {}; const ret = /^P?R/.test(no); const sg = ret ? -1 : 1;
+  const gross = lines.reduce((a, l) => a + l[6] + l[5], 0) * sg, disc = lines.reduce((a, l) => a + l[5], 0) * sg;
+  const tot = disc ? [["الإجمالي قبل الخصم", N2(gross)], ["الخصم", `(${N2(disc)})`], ["الصافي", N2(gross - disc)]] : [["الإجمالي", N2(gross - disc)]];
+  pays.forEach(x => tot.push([`المدفوع (${x[0]})`, `(${N2(x[1])})`])); tot.push(["الرصيد السابق", N2(prev)], ["الرصيد الحالي", N2(cur) + " ج"]);
+  return { file: `${ret ? "مرتجع" : "فاتورة"}_${no}_${p.n || ""}`, title: `${ret ? "مرتجع" : isS ? "فاتورة مبيعات" : "فاتورة مشتريات"} رقم ${no}`, text: `${ret ? "مرتجع" : "فاتورة"} ${no} — ${p.n || ""}`,
+           party: p.n || "", sub: `التاريخ ${d}`, head: isS ? ["الصنف", "الكمية", "السعر", "الخصم", "الإجمالي"] : ["الصنف", "الكمية", "السعر", "الإجمالي"],
+           body: lines.map(l => isS ? [l[0], l[2] ? N2(Math.abs(l[2])) : "—", l[2] ? N2(l[3]) : "—", l[5] ? N2(Math.abs(l[5])) : "—", N2(Math.abs(l[6]))] : [l[0], l[2] ? N2(Math.abs(l[2])) : "—", l[2] ? N2(l[3]) : "—", N2(Math.abs(l[6]))]),
+           w: isS ? [.42, .13, .14, .13, .18] : [.5, .15, .15, .2], totals: tot };
+}
+function rcpDoc(i) {
+  const r = (S.d.rcp || [])[i]; if (!r) return null; const isC = r[0] === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == r[1]) || {};
+  const body = [["المبلغ", N2(r[5]) + " ج"], ["طريقة الدفع", r[4]], ["البنك / الحساب", r[6]], ["المرجع / رقم الشيك", r[7]], ["الاستحقاق", r[8]], ["الرصيد قبل", N2(r[11])], ["الرصيد بعد", N2(r[12])]].filter(x => x[1]);
+  return { file: `${isC ? "سند_قبض" : "سند_صرف"}_${r[2]}`, title: `${isC ? "سند قبض" : "سند صرف"} رقم ${r[2]}`, text: `${isC ? "سند قبض" : "سند صرف"} ${r[2]} — ${N2(r[5])} ج`, party: p.n || "",
+           sub: `التاريخ ${r[3]}`, head: ["البيان", "القيمة"], body, w: [.45, .55], totals: [] };
+}
+async function drawDoc(doc) {
+  const W = 1000, P = 44, rowH = 46, G = "#042C25", GOLD = "#C9A227"; const rows = doc.body.slice(0, 400);
+  const H = 260 + rowH * (rows.length + 1) + 62 * doc.totals.length + 110;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"); c.direction = "rtl";
+  c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.fillStyle = G; c.fillRect(0, 0, W, 150); c.fillStyle = GOLD; c.fillRect(0, 150, W, 6);
+  const txt = (t, x, y, sz, col, wt = 400, al = "right", mw) => { c.font = `${wt} ${sz}px Cairo, sans-serif`; c.fillStyle = col; c.textAlign = al; c.fillText(String(t ?? ""), x, y, mw); };
+  txt(S.d.company || "", W - P, 66, 34, "#fff", 700); txt(doc.title, W - P, 116, 26, "#E8D9A8", 700); txt("TEKZAH", P, 66, 22, GOLD, 700, "left");
+  txt(doc.party, W - P, 208, 28, G, 700); txt(doc.sub, P, 208, 20, "#5F6F6A", 400, "left");
+  let y = 236; const cols = doc.w.map(f => f * (W - 2 * P)); const xs = []; let x = W - P; for (const w of cols) { xs.push([x, w]); x -= w; }
+  c.fillStyle = "#EEF4F1"; c.fillRect(P, y, W - 2 * P, rowH); doc.head.forEach((h, j) => txt(h, xs[j][0] - 10, y + 31, 19, G, 700, "right", xs[j][1] - 16)); y += rowH;
+  rows.forEach((r, i) => { if (i % 2) { c.fillStyle = "#F8FAF9"; c.fillRect(P, y, W - 2 * P, rowH); }
+    r.forEach((v, j) => txt(v, xs[j][0] - 10, y + 30, 18, "#13241F", j === r.length - 1 ? 700 : 400, "right", xs[j][1] - 16)); y += rowH; });
+  c.strokeStyle = G; c.lineWidth = 2; c.beginPath(); c.moveTo(P, y + 4); c.lineTo(W - P, y + 4); c.stroke(); y += 18;
+  doc.totals.forEach(([k, v], i) => { const last = i === doc.totals.length - 1 && doc.totals.length > 1 || doc.totals.length === 1;
+    if (last) { c.fillStyle = G; c.fillRect(P, y, W - 2 * P, 52); txt(k, W - P - 16, y + 35, 22, "#fff", 700); txt(v, P + 16, y + 35, 24, GOLD, 700, "left"); }
+    else { txt(k, W - P - 16, y + 35, 20, "#3E5049"); txt(v, P + 16, y + 35, 20, "#13241F", 700, "left"); } y += 62; });
+  txt(`TEKZAH · ${S.d.today || ""}`, W / 2, H - 30, 16, "#9AA7A2", 400, "center");
+  return await new Promise(res => cv.toBlob(res, "image/png"));
+}
+
 /* ================================================================= settings actions */
 function applyTheme() { document.documentElement.setAttribute("data-theme", "light"); }      // always light (owner 2026-11-30)
 function setTheme(t) { ls.set(LS.theme, t); applyTheme(); render(); }
-function unlink() { if (!confirm("متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return; if (ls.get(LS.push)) pushOff(); [LS.cfg, LS.data, LS.at, LS.got, LS.pin].forEach(ls.del); S.cfg = null; S.d = null; S.stack = []; render(); }
-function pasteLink() { const c = cfgFromText($("#paste").value); if (!c) { toast("اللينك مش صحيح"); return; } S.cfg = c; S.pairMsg = ""; render(); pull(); }
+function unlink() { if (!confirm("متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return; if (ls.get(LS.push)) pushOff(); clearTimeout(_pollT); [LS.cfg, LS.data, LS.at, LS.got, LS.pin, LS.dev].forEach(ls.del); S.cfg = null; S.d = null; S.stack = []; S.devSt = ""; S.devErr = ""; render(); }
+function pasteLink() { if (!cfgFromText($("#paste").value)) { toast("اللينك مش صحيح — انسخ اللينك الجديد من البرنامج"); return; } S.pairMsg = ""; }
 
 /* ---- notifications (Web Push). The main PC sends them; the phone only registers here. */
 async function rpc(fn, body) {
@@ -628,6 +845,7 @@ async function boot() {
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   S.cfg = readCfg();
   if (S.cfg) await loadCache();
+  if (!S.cfg && dev()) devPoll();
   S.online = navigator.onLine;
   if (ls.get(LS.pin) && !(S.cfg && S.cfg.fresh)) S.locked = true;
   history.replaceState({ d: 0 }, "");
