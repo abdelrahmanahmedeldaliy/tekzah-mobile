@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev" };
 const SUPPORT_WA = "201226898361";            // Tekzah: activation requests
 
@@ -93,11 +93,15 @@ function readCfg() {
   const h = location.hash.slice(1);
   const m = h.match(/^P\.([A-Za-z0-9_-]{20,})\.([A-Za-z0-9_-]{16,})$/);
   if (m) { history.replaceState(null, "", location.pathname + location.search); startPair(m[1], m[2]); }
+  else if (/^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}$/.test(h)) { history.replaceState(null, "", location.pathname + location.search); S.pairMsg = OLD_PC; }
   try { return JSON.parse(ls.get(LS.cfg, "null")); } catch (e) { return null; }
 }
+const OLD_PC = "البرنامج على الكمبيوتر لسه النسخة القديمة — حدّثه للنسخة الجديدة وافتح «تطبيق الموبايل» تاني وامسح الكود";
 function cfgFromText(t) {
-  const m = String(t || "").match(/#?P\.([A-Za-z0-9_-]{20,})\.([A-Za-z0-9_-]{16,})/);
-  if (!m) return false; startPair(m[1], m[2]); return true;
+  t = String(t || "").trim();
+  const m = t.match(/#?P\.([A-Za-z0-9_-]{20,})\.([A-Za-z0-9_-]{16,})/);
+  if (!m) { if (/#[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}/.test(t)) { S.pairMsg = OLD_PC; render(); } return m ? true : (S.pairMsg === OLD_PC ? "old" : false); }
+  startPair(m[1], m[2]); return true;
 }
 const ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const b64e = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -783,7 +787,12 @@ async function drawDoc(doc) {
 function applyTheme() { document.documentElement.setAttribute("data-theme", "light"); }      // always light (owner 2026-11-30)
 function setTheme(t) { ls.set(LS.theme, t); applyTheme(); render(); }
 function unlink() { if (!confirm("متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return; if (ls.get(LS.push)) pushOff(); clearTimeout(_pollT); [LS.cfg, LS.data, LS.at, LS.got, LS.pin, LS.dev].forEach(ls.del); S.cfg = null; S.d = null; S.stack = []; S.devSt = ""; S.devErr = ""; render(); }
-function pasteLink() { if (!cfgFromText($("#paste").value)) { toast("اللينك مش صحيح — انسخ اللينك الجديد من البرنامج"); return; } S.pairMsg = ""; }
+function pasteLink() {
+  const r = cfgFromText($("#paste").value);
+  if (r === "old") { toast("حدّث البرنامج على الكمبيوتر الأول"); return; }
+  if (!r) { toast("اللينك مش كامل — انسخه تاني من «تطبيق الموبايل» على البرنامج"); return; }
+  S.pairMsg = "";
+}
 
 /* ---- notifications (Web Push). The main PC sends them; the phone only registers here. */
 async function rpc(fn, body) {
