@@ -188,7 +188,7 @@ function scrWait() {
   const st = S.devSt; const msg = S.devErr === "pair" ? "الكود اللي اتمسح قديم — امسح الكود اللي ظاهر دلوقتي على البرنامج" : st === "bad" ? "كود التفعيل ده مش صحيح للموبايل ده — اتأكد إنك نسخته كامل"
     : st === "expired" ? "مدة تفعيل الموبايل ده خلصت — كلّم تكزه للتجديد" : st === "gone" && d && d.st === "sent" ? "الموبايل ده اتفصل من البرنامج — امسح الكود تاني" : S.devErr === "net" || st === "net" ? "مفيش إنترنت — هيحاول لوحده" : "";
   return `<div class="pair"><div class="steps2"><span class="ok">✓ مسح الكود</span><span class="on">التفعيل</span><span>البيانات</span></div>
-    <img class="logo" src="icon-192.png" alt=""><h1>الموبايل ده مستني التفعيل</h1>
+    <img class="logo" src="tz-icon-192.png" alt=""><h1>الموبايل ده مستني التفعيل</h1>
     <p>ابعت الكود ده لـ تكزه علشان يتفعّل — ومحدش يشوف أي بيانات قبل التفعيل.</p>
     ${msg ? `<div class="ban ${st === "net" || S.devErr === "net" ? "warn" : "err"}">${ic("alert", 18)} ${esc(msg)}</div>` : ""}
     <div class="pcode">${esc(c)}</div>
@@ -748,7 +748,7 @@ function scrMissing() { return `<div class="screen">${topBar("", "")}<div class=
 
 function scrPair(msg) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent); const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  return `<div class="pair"><img class="logo" src="icon-192.png" alt=""><h1>TEKZAH متابعة</h1>
+  return `<div class="pair"><img class="logo" src="tz-icon-192.png" alt=""><h1>TEKZAH متابعة</h1>
     <p>تابع خزنتك وعملاءك وشيكاتك ومخزنك من الموبايل — حتى من غير إنترنت.</p>
     ${msg ? `<div class="ban err">${ic("alert", 18)} ${esc(msg)}</div>` : ""}
     <div class="steps"><div><b>1</b><span>على البرنامج في الكمبيوتر: القائمة › <b style="all:unset;font-weight:800">«📱 تطبيق الموبايل»</b></span></div>
@@ -770,10 +770,10 @@ function render() {
   if (!S.cfg) { topColor(false); app.innerHTML = dev() ? scrWait() : scrPair(S.pairMsg); return; }
   if (!S.d) {
     topColor(false);
-    app.innerHTML = S.loading ? `<div class="pair"><img class="logo" src="icon-192.png"><h1>بيجيب بياناتك…</h1><div class="spin" style="margin:0 auto;border-color:var(--line);border-top-color:var(--gold)"></div></div>`
-      : S.err === "nodata" ? `<div class="pair"><img class="logo" src="icon-192.png"><h1>مستني أول بيانات</h1><p>البرنامج لسه مرفعش البيانات. اتأكد إن البرنامج مفتوح على الكمبيوتر الرئيسي ومتوصل بالإنترنت، وبعدين دوس تحديث.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} تحديث</button><button class="btn sec" onclick="unlink()">ربط بكود تاني</button></div>`
+    app.innerHTML = S.loading ? `<div class="pair"><img class="logo" src="tz-icon-192.png"><h1>بيجيب بياناتك…</h1><div class="spin" style="margin:0 auto;border-color:var(--line);border-top-color:var(--gold)"></div></div>`
+      : S.err === "nodata" ? `<div class="pair"><img class="logo" src="tz-icon-192.png"><h1>مستني أول بيانات</h1><p>البرنامج لسه مرفعش البيانات. اتأكد إن البرنامج مفتوح على الكمبيوتر الرئيسي ومتوصل بالإنترنت، وبعدين دوس تحديث.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} تحديث</button><button class="btn sec" onclick="unlink()">ربط بكود تاني</button></div>`
       : S.err === "key" ? (dev() ? scrWait() : scrPair("الكود ده اتغيّر على البرنامج — امسح الكود الجديد"))
-      : `<div class="pair"><img class="logo" src="icon-192.png"><h1>مفيش إنترنت</h1><p>أول مرة لازم يكون فيه إنترنت علشان يجيب البيانات. بعد كده بيشتغل من غير نت.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} حاول تاني</button></div>`;
+      : `<div class="pair"><img class="logo" src="tz-icon-192.png"><h1>مفيش إنترنت</h1><p>أول مرة لازم يكون فيه إنترنت علشان يجيب البيانات. بعد كده بيشتغل من غير نت.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} حاول تاني</button></div>`;
     return;
   }
   const c = current(); const y = window.scrollY;
@@ -963,7 +963,7 @@ async function h(s) { const b = await crypto.subtle.digest("SHA-256", new TextEn
 let _pin = "", _pinMode = null, _pinFirst = "";
 function lockScreen() {
   const title = _pinMode === "set1" ? "اختار رقم سري من 4 أرقام" : _pinMode === "set2" ? "اكتب الرقم تاني للتأكيد" : "اكتب الرقم السري";
-  return `<div class="lock"><img src="icon-192.png" style="width:64px;height:64px;border-radius:18px"><div style="font-weight:800;font-size:17px">${title}</div>
+  return `<div class="lock"><img src="tz-icon-192.png" style="width:64px;height:64px;border-radius:18px"><div style="font-weight:800;font-size:17px">${title}</div>
     <div class="pins" id="pins">${[0, 1, 2, 3].map(i => `<i class="${i < _pin.length ? "on" : ""}"></i>`).join("")}</div>
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button onclick="pinKey('${n}')">${n}</button>`).join("")}<button onclick="${_pinMode ? "pinCancel()" : ""}" style="font-size:14px">${_pinMode ? "إلغاء" : ""}</button><button onclick="pinKey('0')">0</button><button onclick="pinKey('del')" style="font-size:18px">⌫</button></div></div>`;
 }

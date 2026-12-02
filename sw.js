@@ -1,6 +1,6 @@
 /* TEKZAH متابعة — keeps the app itself on the phone (works with no internet). Data is NOT cached here (the app keeps it, encrypted). */
-const CACHE = "tz-app-v12";
-const FILES = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-180.png",
+const CACHE = "tz-app-v13";
+const FILES = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "tz-icon-192.png", "tz-icon-512.png", "tz-apple-180.png",
                "Cairo-Regular.ttf", "Cairo-Bold.ttf", "Cairo-ExtraBold.ttf"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -24,7 +24,7 @@ self.addEventListener("push", e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (x) { m = { b: e.data ? e.data.text() : "" }; }
   try { if (self.navigator.setAppBadge) self.navigator.setAppBadge(m.c || 1); } catch (x) {}
   e.waitUntil(self.registration.showNotification(m.t || "TEKZAH — تحديثات جديدة", {
-    body: m.b || "فيه تحديثات جديدة على البرنامج", icon: "icon-192.png", badge: "icon-192.png", tag: m.tag || "tz", renotify: true, dir: "rtl", lang: "ar", data: { url: "./" } }));
+    body: m.b || "فيه تحديثات جديدة على البرنامج", icon: "tz-icon-192.png", badge: "tz-icon-192.png", tag: m.tag || "tz", renotify: true, dir: "rtl", lang: "ar", data: { url: "./" } }));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
