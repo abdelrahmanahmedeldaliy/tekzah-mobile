@@ -296,3 +296,8 @@ html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .cd i.in { background: var(--up); } .cd i.out { background: var(--dn); }
 .cd.td { box-shadow: inset 0 0 0 2px var(--gold); } .cd.sl { background: var(--g); color: #fff; } .cd.late { background: var(--dnbg, #FCE9E7); }
 .head .seg { margin-right: auto; }
+/* 2026-12-02: iPhone blurs the strip under the status bar — the headers start lower so the titles sit below it */
+.top { padding-top: calc(var(--safe-t) + 28px); }
+.head { padding-top: calc(var(--safe-t) + 26px); padding-bottom: 8px; }
+.ptr { top: calc(var(--safe-t) + 26px); }
+.ibtn .dot { top: -5px; left: -5px; }
