@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.2.8";
+const VERSION = "1.2.9";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -1064,11 +1064,11 @@ function fixShift() { if (scrollX || scrollY) window.scrollTo(0, 0); fitScreen()
    the tab bar then floats above the bottom with an empty strip under it. Size the app to the real screen and pin the bottom bars to it. */
 function fitScreen() {
   const r = document.documentElement.style, ih = innerHeight;
-  let h = ih;
+  let h = Math.max(ih, document.documentElement.clientHeight || 0, (visualViewport && visualViewport.height) || 0);
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   if (standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
     const sh = innerWidth > ih ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    if (sh > ih && sh - ih <= 140) h = sh;
+    if (sh > h && sh - h <= 140) h = sh;
   }
   r.setProperty("--apph", h + "px"); r.setProperty("--gap", (ih - h) + "px");
 }

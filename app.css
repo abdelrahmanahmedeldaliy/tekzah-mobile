@@ -321,6 +321,11 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* 1.2.8: the app fills the real screen (see fitScreen in app.js); bars and sheets that sit on the bottom edge follow it */
 html, body { height: var(--apph, 100%); }
 #app { height: var(--apph, 100%); background: var(--bg); }
-.nav, .sheet { bottom: var(--gap, 0px); }
-#splash, .veil { bottom: var(--gap, 0px); }
-.toast { bottom: calc(92px + var(--safe-b) + var(--gap, 0px)); }
+/* 1.2.9: bottom bars are placed from the TOP of the screen (top = real screen height, then moved up by their own height).
+   «bottom: 0» follows what iOS thinks the screen height is, and on some iPhones that is shorter than the real screen. */
+.nav { top: var(--apph, 100%); bottom: auto; transform: translate(-50%, -100%); }
+.sheet { top: var(--apph, 100%); bottom: auto; transform: translate(-50%, 0); }
+.sheet.on { transform: translate(-50%, -100%); }
+#splash, .veil { bottom: auto; height: var(--apph, 100%); }
+.toast { bottom: auto; top: calc(var(--apph, 100%) - 92px - var(--safe-b)); transform: translateX(-50%) translateY(-100%) translateY(20px); }
+.toast.on { transform: translateX(-50%) translateY(-100%); }
