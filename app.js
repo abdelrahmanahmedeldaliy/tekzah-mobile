@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.2.9";
+const VERSION = "1.3.0";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -796,7 +796,7 @@ function topColor(dark) {
      and its dark colour showed when the screen was pulled past the bottom). Above the green header a dark block (#app::before, class dtop)
      fills what the iPhone shows when the home screen is pulled down. */
   const col = dark ? "#042C25" : getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#F3F6F5";
-  document.documentElement.style.background = dark ? "#042C25" : ""; document.body.style.background = "";      /* iOS 26 tints the status bar from the page colour */
+  document.documentElement.style.background = dark ? "#042C25" : ""; document.body.style.background = dark ? "#042C25" : "";      /* iOS 26 tints the status bar from the page colour */
   document.body.classList.toggle("dtop", !!dark);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", col);
 }

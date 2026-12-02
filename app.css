@@ -329,3 +329,21 @@ html, body { height: var(--apph, 100%); }
 #splash, .veil { bottom: auto; height: var(--apph, 100%); }
 .toast { bottom: auto; top: calc(var(--apph, 100%) - 92px - var(--safe-b)); transform: translateX(-50%) translateY(-100%) translateY(20px); }
 .toast.on { transform: translateX(-50%) translateY(-100%); }
+
+/* 1.2.10: iPhone (iOS 26) draws a soft fade under the status bar in the colour of the page / scrolling box behind it.
+   On the home screen that colour is now the header green (it was the light page colour = a white haze over the green). */
+body.dtop, body.dtop #app { background: #042C25; }
+.screen { min-height: var(--apph, 100vh); }
+/* 1.3.0 (owner chose design A): floating white capsule tab bar, the open section in a dark green pill */
+.nav { top: calc(var(--apph, 100%) - max(calc(var(--safe-b) - 6px), 10px)); transform: translate(-50%, -100%); width: calc(100% - 28px); max-width: 532px;
+       border-radius: 30px; border: 1px solid rgba(4,44,37,.06); padding: 7px; background: rgba(255,255,255,.94);
+       -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 12px 32px rgba(4,44,37,.16), 0 2px 6px rgba(4,44,37,.06); gap: 2px; }
+.nav button { border-radius: 23px; padding: 7px 0; gap: 2px; transition: background .25s, color .25s; }
+.nav button.on { background: var(--g); color: #fff; }
+.nav button.on::before { display: none; }
+.nav button.on svg { transform: none; }
+.nav button:active { transform: scale(.94); }
+:root[data-theme="dark"] .nav { background: rgba(19,32,28,.94); border-color: rgba(255,255,255,.06); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+:root[data-theme="dark"] .nav button.on { background: var(--gold); color: #13241F; }
+.screen { padding-bottom: calc(104px + var(--safe-b)); }
+.toast { top: calc(var(--apph, 100%) - 104px - var(--safe-b)); }
