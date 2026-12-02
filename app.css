@@ -301,3 +301,19 @@ html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .head { padding-top: calc(var(--safe-t) + 26px); padding-bottom: 8px; }
 .ptr { top: calc(var(--safe-t) + 26px); }
 .ibtn .dot { top: -5px; left: -5px; }
+
+/* 1.2.3 (2026-12-02): pulling the home screen down shows the header colour above it (not a different dark), pulling past the bottom shows the light page.
+   The offline header keeps the green look (the gold line under the name already says «مفيش إنترنت»). */
+html, body { background: var(--bg); }
+body.dtop #app::before { content: ""; position: absolute; left: 50%; width: 100vw; transform: translateX(-50%); top: -120vh; height: 120vh; background: #063B31; pointer-events: none; }
+.top.offline { background: var(--g); background-image: linear-gradient(160deg, #063B31, var(--g) 55%); }
+
+/* 1.2.4 (2026-12-02): app shell — the page is fixed to the screen and only #app scrolls (no bounce). On iPhone a scrolling page could leave the
+   fixed tab bar floating above the bottom edge with the list visible under it (owner screenshot). */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#app { height: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: none; }
+/* 1.2.5 (owner): on the home screen the green header stays at the top while the page scrolls under it */
+.top { position: sticky; top: 0; z-index: 6; box-shadow: 0 8px 24px rgba(4,44,37,.18); }
+/* 1.2.7: no fade of the whole screen on every redraw (it blinked when moving between tabs / showing the total) */
+.screen { animation: none !important; }
+#app { -webkit-overflow-scrolling: auto; }

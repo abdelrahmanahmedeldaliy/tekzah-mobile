@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.2.2";
+const VERSION = "1.2.7";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -353,6 +353,7 @@ function scrHome() {
   </div>
   <div class="body">
     ${!S.online && S.d ? `<div class="ban warn">${ic("cloudoff", 18)}<div>إنت أوفلاين دلوقتي. كل اللي قدامك محفوظ على الموبايل، وهيتحدّث لوحده أول ما النت يرجع.</div></div>` : ""}
+    ${liqCard(d, k)}
     <div class="g2">
       <div class="kpi"><small>مبيعات النهارده</small><b>${money(k.sales)}</b><i>${gy === null ? "—" : `<span class="tag ${gy >= 0 ? "up" : "dn"}">${gy >= 0 ? "▲" : "▼"} ${Math.abs(gy)}%</span> عن امبارح`}</i></div>
       <div class="kpi"><small>تحصيل النهارده</small><b class="up">${money(k.coll)}</b><i>نقدي وشيكات وتحويلات</i></div>
@@ -374,7 +375,6 @@ function scrHome() {
       ${tile("open_tr()", "bank", "الخزنة والبنوك", "#0B6B53")}${tile("open_sups()", "truck", "الموردين", "#A4691A")}${tile("open_inv()", "doc", "الفواتير", "#2C5BA8")}
       ${tile("open_rep()", "chart", "التقارير", "#7A4FB5")}${tile("open_prod()", "factory", "الإنتاج", "#0E7C86")}${tile("open_alerts()", "bell", "التنبيهات", "#B4432F", k.alerts)}
     </div>
-    ${liqCard(d, k)}
   </div>${nav()}</div>`;
 }
 function lowCard(d) {
@@ -394,7 +394,13 @@ function liqCard(d, k) {
   const on = !!S.showTr; const t = d.trt || {}; const hide = "••••••";
   return `<div class="liq"><div class="sp" onclick="${on ? "open_tr()" : ""}"><small>إجمالي الخزنة والبنوك</small><b class="${on ? "show" : ""}">${on ? money(k.tr) : hide} <span style="font-size:15px">ج</span></b>
     ${on ? `<div class="row2"><span>${ic("wallet", 13, "#CFE3DB")} خزنة ${money(t.cash || 0)}</span><span>${ic("bank", 13, "#CFE3DB")} بنوك ${money(t.bank || 0)}</span>${t.wallet ? `<span>محافظ ${money(t.wallet)}</span>` : ""}</div>` : ""}</div>
-    <button class="eye" onclick="S.showTr=!S.showTr;render();if(S.showTr)countUp(document.querySelectorAll('.liq b'))" aria-label="إظهار">${ic(on ? "eyeoff" : "eye", 22, "#fff")}</button></div>`;
+    <button class="eye" onclick="toggleLiq()" aria-label="إظهار">${ic(on ? "eyeoff" : "eye", 22, "#fff")}</button></div>`;
+}
+/* 1.2.7: the eye only redraws the total card (redrawing the whole screen made it blink) */
+function toggleLiq() {
+  S.showTr = !S.showTr; const el = $(".liq"); if (!el || !S.d) return render();
+  const t = document.createElement("div"); t.innerHTML = liqCard(S.d, K()); const n = t.firstElementChild; el.replaceWith(n);
+  if (S.showTr) countUp(n.querySelectorAll("b"));
 }
 function tile(on, icon, name, col, badge) {
   return `<button class="tile" onclick="${on}">${badge ? `<span class="badge">${badge}</span>` : ""}<span class="ti" style="background:${col}18;color:${col}">${ic(icon, 22)}</span>${name}</button>`;
@@ -776,18 +782,22 @@ function render() {
       : `<div class="pair"><img class="logo" src="tz-icon-192.png"><h1>مفيش إنترنت</h1><p>أول مرة لازم يكون فيه إنترنت علشان يجيب البيانات. بعد كده بيشتغل من غير نت.</p><button class="btn" onclick="pull(true)">${ic("refresh", 18)} حاول تاني</button></div>`;
     return;
   }
-  const c = current(); const y = window.scrollY;
+  const c = current(); const y = app.scrollTop;
   topColor(!c && S.tab === "home" && !S.locked);
   try { app.innerHTML = c ? c.fn() : (ROUTES[S.tab] || scrHome)(); }
   catch (e) { console.error(e); app.innerHTML = `<div class="pair"><h1>حصلت مشكلة في العرض</h1><p class="mute">${esc(e.message)}</p><button class="btn" onclick="S.stack=[];tab('home')">الرئيسية</button></div>`; }
-  if (_view === (c ? c.key : S.tab)) window.scrollTo(0, y); else window.scrollTo(0, 0);
+  app.scrollTop = _view === (c ? c.key : S.tab) ? y : 0;
   motion(c ? c.key : S.tab);
   _view = c ? c.key : S.tab;
 }
 /* iPhone draws the status bar area from the page colour: dark green above the green header, light above the light screens (no white haze) */
 function topColor(dark) {
-  const col = dark ? "#042C25" : "#F3F6F5"; const bg = dark ? "linear-gradient(#042C25 0 50%, #F3F6F5 50% 100%) #042C25" : col;
-  document.documentElement.style.background = bg; document.body.style.background = "transparent";
+  /* 1.2.3: the page itself is always the light colour (a gradient on the page repeated further down = a dark block under short screens,
+     and its dark colour showed when the screen was pulled past the bottom). Above the green header a dark block (#app::before, class dtop)
+     fills what the iPhone shows when the home screen is pulled down. */
+  const col = dark ? "#042C25" : getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#F3F6F5";
+  document.documentElement.style.background = ""; document.body.style.background = "";
+  document.body.classList.toggle("dtop", !!dark);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", col);
 }
 function refreshTopState() { const b = document.querySelector(".top .ibtn:last-child"); if (b) b.classList.toggle("spinning", S.loading); }
@@ -1035,9 +1045,9 @@ function countUp(els) {
 (function () {
   let y0 = null, dy = 0, el = null; const MAX = 90, GO = 64;
   const ind = () => el || (el = Object.assign(document.createElement("div"), { className: "ptr", innerHTML: ic("refresh", 20) }), document.body.append(el), el);
-  addEventListener("touchstart", e => { y0 = (scrollY <= 0 && S.d && !S.locked && !document.querySelector(".sheet.on") && e.touches.length === 1) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  addEventListener("touchstart", e => { y0 = (($("#app") || {}).scrollTop <= 0 && S.d && !S.locked && !document.querySelector(".sheet.on") && e.touches.length === 1) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
   addEventListener("touchmove", e => {
-    if (y0 === null) return; dy = Math.max(0, Math.min(MAX, (e.touches[0].clientY - y0) * .5)); if (scrollY > 0) { y0 = null; dy = 0; }
+    if (y0 === null) return; dy = Math.max(0, Math.min(MAX, (e.touches[0].clientY - y0) * .5)); if (($("#app") || {}).scrollTop > 0) { y0 = null; dy = 0; }
     const i = ind(); i.style.transform = `translate(-50%, ${dy - 44}px) rotate(${dy * 4}deg)`; i.style.opacity = Math.min(1, dy / GO); i.classList.toggle("ready", dy >= GO);
   }, { passive: true });
   addEventListener("touchend", () => {
@@ -1046,4 +1056,10 @@ function countUp(els) {
     else { el.style.transform = "translate(-50%, -44px)"; el.style.opacity = 0; }
   });
 })();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) appBadge(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { appBadge(); fixShift(); } });
+/* 1.2.4: the page itself never scrolls (only #app does). If the iPhone keyboard or a bounce moved the whole page, put it back,
+   so the tab bar always sits on the bottom edge of the screen. */
+function fixShift() { if (scrollX || scrollY) window.scrollTo(0, 0); }
+document.addEventListener("focusout", () => setTimeout(fixShift, 50));
+window.visualViewport && visualViewport.addEventListener("resize", () => setTimeout(fixShift, 50));
+addEventListener("scroll", fixShift, { passive: true });
