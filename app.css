@@ -317,3 +317,10 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* 1.2.7: no fade of the whole screen on every redraw (it blinked when moving between tabs / showing the total) */
 .screen { animation: none !important; }
 #app { -webkit-overflow-scrolling: auto; }
+
+/* 1.2.8: the app fills the real screen (see fitScreen in app.js); bars and sheets that sit on the bottom edge follow it */
+html, body { height: var(--apph, 100%); }
+#app { height: var(--apph, 100%); background: var(--bg); }
+.nav, .sheet { bottom: var(--gap, 0px); }
+#splash, .veil { bottom: var(--gap, 0px); }
+.toast { bottom: calc(92px + var(--safe-b) + var(--gap, 0px)); }

@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.2.7";
+const VERSION = "1.2.8";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -359,8 +359,8 @@ function scrHome() {
       <div class="kpi"><small>تحصيل النهارده</small><b class="up">${money(k.coll)}</b><i>نقدي وشيكات وتحويلات</i></div>
       <div class="kpi"><small>مبيعات الشهر</small><b>${money(k.msales)}</b><i>${g === null ? "أول شهر" : `<span class="tag ${g >= 0 ? "up" : "dn"}">${g >= 0 ? "▲" : "▼"} ${Math.abs(g)}%</span> عن الشهر اللي فات`}</i></div>
       <div class="kpi"><small>تحصيل الشهر</small><b>${money(k.mcoll)}</b><i>${k.msales ? Math.round(k.mcoll / k.msales * 100) + "% من المبيعات" : "—"}</i></div>
-      <div class="kpi" onclick="tab('cust')"><small>مستحق على العملاء</small><b class="dn">${money(d.k.ar)}</b><i>${d.k.nc} عميل</i></div>
-      <div class="kpi" onclick="open_sups()"><small>مستحق للموردين</small><b class="am">${money(d.k.ap)}</b><i>${d.k.ns} مورد</i></div>
+      <div class="kpi" onclick="tab('cust')"><small>${d.k.ar < 0 ? "رصيد للعملاء عندنا" : "مستحق على العملاء"}</small><b class="dn">${money(Math.abs(d.k.ar))}</b><i>${d.k.nc} عميل</i></div>
+      <div class="kpi" onclick="open_sups()"><small>${d.k.ap < 0 ? "رصيد لينا عند الموردين" : "مستحق للموردين"}</small><b class="${d.k.ap < 0 ? "up" : "am"}">${money(Math.abs(d.k.ap))}</b><i>${d.k.ns} مورد</i></div>
     </div>
     <div class="card"><h3>المبيعات والتحصيل <span class="seg"><button class="${mode === "d" ? "on" : ""}" onclick="setUi('hchart','d')">14 يوم</button><button class="${mode === "m" ? "on" : ""}" onclick="setUi('hchart','m')">12 شهر</button></span></h3>
       ${bars(ser, { every: mode === "d" ? 2 : 1 })}<div class="legend"><span><i style="background:#0B6B53"></i>المبيعات</span><span><i style="background:#DAA75A"></i>التحصيل</span></div></div>
@@ -796,7 +796,7 @@ function topColor(dark) {
      and its dark colour showed when the screen was pulled past the bottom). Above the green header a dark block (#app::before, class dtop)
      fills what the iPhone shows when the home screen is pulled down. */
   const col = dark ? "#042C25" : getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#F3F6F5";
-  document.documentElement.style.background = ""; document.body.style.background = "";
+  document.documentElement.style.background = dark ? "#042C25" : ""; document.body.style.background = "";      /* iOS 26 tints the status bar from the page colour */
   document.body.classList.toggle("dtop", !!dark);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", col);
 }
@@ -1059,7 +1059,20 @@ function countUp(els) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { appBadge(); fixShift(); } });
 /* 1.2.4: the page itself never scrolls (only #app does). If the iPhone keyboard or a bounce moved the whole page, put it back,
    so the tab bar always sits on the bottom edge of the screen. */
-function fixShift() { if (scrollX || scrollY) window.scrollTo(0, 0); }
+function fixShift() { if (scrollX || scrollY) window.scrollTo(0, 0); fitScreen(); }
+/* 1.2.8: iPhone home-screen app (iOS 26) sometimes reports a screen that is shorter than the real one by the status-bar height —
+   the tab bar then floats above the bottom with an empty strip under it. Size the app to the real screen and pin the bottom bars to it. */
+function fitScreen() {
+  const r = document.documentElement.style, ih = innerHeight;
+  let h = ih;
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    const sh = innerWidth > ih ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    if (sh > ih && sh - ih <= 140) h = sh;
+  }
+  r.setProperty("--apph", h + "px"); r.setProperty("--gap", (ih - h) + "px");
+}
+fitScreen(); addEventListener("resize", fitScreen); addEventListener("orientationchange", () => setTimeout(fitScreen, 300));
 document.addEventListener("focusout", () => setTimeout(fixShift, 50));
 window.visualViewport && visualViewport.addEventListener("resize", () => setTimeout(fixShift, 50));
 addEventListener("scroll", fixShift, { passive: true });
