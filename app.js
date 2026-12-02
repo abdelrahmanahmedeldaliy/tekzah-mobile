@@ -4,8 +4,23 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.1.3";
-const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev" };
+const VERSION = "1.2.0";
+const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
+/* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
+const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
+const profs = () => { try { return JSON.parse(localStorage.getItem(LS.profs) || "[]"); } catch (e) { return []; } };
+function saveProf(b, n) { if (!b) return; const l = profs().filter(x => x.b !== b); l.push({ b, n: n || (profs().find(x => x.b === b) || {}).n || "" }); ls.set(LS.profs, JSON.stringify(l)); }
+function stash() { const b = (S.cfg && S.cfg.b) || (dev() || {}).b; if (!b) return; const o = {}; PKEYS.forEach(k => o[k] = ls.get(LS[k])); ls.set("tz.p." + b, JSON.stringify(o)); saveProf(b, S.d && S.d.company); }
+function clearActive() { PKEYS.forEach(k => ls.del(LS[k])); S.cfg = null; S.d = null; S.at = null; S.got = null; S.stack = []; S.tab = "home"; S.devSt = ""; S.devErr = ""; S.err = ""; }
+async function switchTo(b) {
+  if (S.cfg && S.cfg.b === b) return; stash(); clearActive(); closeSheet && closeSheet();
+  let o = {}; try { o = JSON.parse(ls.get("tz.p." + b, "{}")); } catch (e) {}
+  PKEYS.forEach(k => { if (o[k] != null) ls.set(LS[k], o[k]); });
+  try { S.cfg = JSON.parse(ls.get(LS.cfg, "null")); } catch (e) { S.cfg = null; }
+  S.tab = "home"; if (S.cfg) await loadCache(); render(); if (S.cfg) pull(); else if (dev()) devPoll();
+  toast("اتنقلت لـ " + ((profs().find(x => x.b === b) || {}).n || "الشركة"));
+}
+function addCompany() { stash(); clearActive(); S.pairMsg = ""; S.adding = true; render(); }
 const SUPPORT_WA = "201226898361";            // Tekzah: activation requests
 
 /* ================================================================= helpers */
@@ -115,7 +130,7 @@ async function startPair(b, p) {
     d = { b, p, pub: b64e(pub), jwk, code: await phoneCode(pub), name: devName(), st: "new" };
   } else d.p = p;
   ls.set(LS.dev, JSON.stringify(d));
-  if (S.cfg && S.cfg.b !== b) { [LS.cfg, LS.data, LS.at, LS.got].forEach(ls.del); S.cfg = null; S.d = null; }
+  if (S.cfg && S.cfg.b !== b) { stash(); clearActive(); ls.set(LS.dev, JSON.stringify(d)); }
   render(); await devRegister(); devPoll();
 }
 async function devRegister() {
@@ -209,7 +224,7 @@ async function pull(manual) {
     if (!rows || !rows.length) { S.err = "nodata"; }
     else if (rows[0].updated_at !== S.at || !S.d) {
       const d = await unseal(rows[0].data, S.cfg.k);
-      S.d = d; S.at = rows[0].updated_at; ls.set(LS.data, rows[0].data); ls.set(LS.at, S.at);
+      S.d = d; S.at = rows[0].updated_at; ls.set(LS.data, rows[0].data); ls.set(LS.at, S.at); saveProf(S.cfg.b, d.company); appBadge();
     }
     S.got = new Date().toISOString(); ls.set(LS.got, S.got);
     if (manual) toast("اتحدّثت البيانات ✓");
@@ -330,7 +345,8 @@ function scrHome() {
   const top = [...(d.cust || [])].filter(c => c.b > 0.5).sort((a, b) => b.b - a.b).slice(0, 5);
   const chqs = [...k.late, ...k.week].sort((a, b) => (a[10] || "").localeCompare(b[10] || "")).slice(0, 4);
   return `<div class="screen">
-  <div class="top ${S.online ? "" : "offline"}"><div class="bar"><h1>${hi}${d.user ? "، " + esc(d.user) : ""}<small>${esc(d.company || "TEKZAH")}</small></h1>
+  <div class="top ${S.online ? "" : "offline"}"><div class="bar"><h1>${hi}${d.user ? "، " + esc(d.user) : ""}<small ${companies().length > 1 ? `onclick="companySheet()" style="text-decoration:underline dotted"` : ""}>${esc(d.company || "TEKZAH")}${companies().length > 1 ? " ▾" : ""}</small></h1>
+    <button class="ibtn" onclick="open_search()">${ic("search", 20, "#fff")}</button>
     <button class="ibtn" onclick="open_alerts()">${ic("bell", 20, "#fff")}${k.alerts ? `<span class="dot">${k.alerts > 99 ? "99+" : k.alerts}</span>` : ""}</button>
     <button class="ibtn ${S.loading ? "spinning" : ""}" onclick="pull(true)">${ic("refresh", 20, "#fff")}</button></div>
     ${syncLine()}
@@ -352,6 +368,7 @@ function scrHome() {
         <div class="tx"><div>${esc(c[1])}</div><small>${esc(c[4] || "")} · ${esc(dShort(c[10]))}</small></div><div class="vl"><b>${money(c[2] - c[3])}</b><small style="color:${col}">${esc(st)}</small></div></div>`; }).join("")
         : `<div class="empty" style="padding:14px">مفيش شيكات مستحقة الأسبوع ده ✓</div>`}
       ${k.late.length ? `<div class="ban err" style="margin-top:8px">${ic("alert", 16)} ${k.late.length} شيك متأخر بإجمالي ${money(k.lateSum)} ج</div>` : ""}</div>
+    ${lowCard(d)}
     <div class="card"><h3>${ic("users", 18)} أعلى مديونيات <span class="more" onclick="tab('cust')">الكل ${ic("chev", 14)}</span></h3>${top.map(c => partyRow(c, "c")).join("") || `<div class="empty" style="padding:14px">مفيش مديونيات</div>`}</div>
     <div class="tiles">
       ${tile("open_tr()", "bank", "الخزنة والبنوك", "#0B6B53")}${tile("open_sups()", "truck", "الموردين", "#A4691A")}${tile("open_inv()", "doc", "الفواتير", "#2C5BA8")}
@@ -360,12 +377,24 @@ function scrHome() {
     ${liqCard(d, k)}
   </div>${nav()}</div>`;
 }
+function lowCard(d) {
+  const low = (d.stk || []).map((x, i) => [x, i]).filter(([x]) => ["low", "out", "neg"].includes(x[6]) && x[5] > 0);
+  if (!low.length) return "";
+  return `<div class="card"><h3>${ic("box", 18)} أصناف قرّبت تخلص <span class="more" onclick="S.ui.sf='low';saveUi();tab('stock')">الكل ${low.length} ${ic("chev", 14)}</span></h3>
+    ${low.slice(0, 3).map(([x, i]) => `<div class="li" onclick="stkSheet(${i})"><span class="av" style="background:var(--ambg,#FDF2E3);color:var(--am)">${ic("box", 18)}</span><div class="tx"><div>${esc(x[1])}</div><small>الحد الأدنى ${nf.format(x[5])} ${esc(x[2])}</small></div><div class="vl"><b class="${x[4] <= 0 ? "dn" : "am"}">${money(x[4], 1)}</b></div></div>`).join("")}</div>`;
+}
+function companies() { const l = profs(); if (S.cfg && !l.some(x => x.b === S.cfg.b)) l.push({ b: S.cfg.b, n: S.d && S.d.company }); return l; }
+function companySheet() {
+  const l = companies(); if (l.length < 2) return;
+  sheet(`<h2 style="font-size:17px;font-weight:700;margin-bottom:6px">الشركات</h2>${l.map(x => `<div class="li" onclick="switchTo('${x.b}')"><span class="av">${esc(initial(x.n || "ش"))}</span><div class="tx"><div>${esc(x.n || "شركة")}</div></div>${x.b === S.cfg.b ? `<span class="tag up">✓</span>` : ""}</div>`).join("")}
+    <button class="btn sec" style="margin-top:10px" onclick="addCompany()">＋ إضافة شركة تانية</button>`);
+}
 /* treasury + banks total: at the bottom of the home screen, hidden until the eye is tapped (owner 2026-12-01, privacy) */
 function liqCard(d, k) {
   const on = !!S.showTr; const t = d.trt || {}; const hide = "••••••";
-  return `<div class="liq"><div class="sp" onclick="${on ? "open_tr()" : ""}"><small>إجمالي الخزنة والبنوك</small><b>${on ? money(k.tr) : hide} <span style="font-size:15px">ج</span></b>
+  return `<div class="liq"><div class="sp" onclick="${on ? "open_tr()" : ""}"><small>إجمالي الخزنة والبنوك</small><b class="${on ? "show" : ""}">${on ? money(k.tr) : hide} <span style="font-size:15px">ج</span></b>
     ${on ? `<div class="row2"><span>${ic("wallet", 13, "#CFE3DB")} خزنة ${money(t.cash || 0)}</span><span>${ic("bank", 13, "#CFE3DB")} بنوك ${money(t.bank || 0)}</span>${t.wallet ? `<span>محافظ ${money(t.wallet)}</span>` : ""}</div>` : ""}</div>
-    <button class="eye" onclick="S.showTr=!S.showTr;render()" aria-label="إظهار">${ic(on ? "eyeoff" : "eye", 22, "#fff")}</button></div>`;
+    <button class="eye" onclick="S.showTr=!S.showTr;render();if(S.showTr)countUp(document.querySelectorAll('.liq b'))" aria-label="إظهار">${ic(on ? "eyeoff" : "eye", 22, "#fff")}</button></div>`;
 }
 function tile(on, icon, name, col, badge) {
   return `<button class="tile" onclick="${on}">${badge ? `<span class="badge">${badge}</span>` : ""}<span class="ti" style="background:${col}18;color:${col}">${ic(icon, 22)}</span>${name}</button>`;
@@ -399,7 +428,7 @@ function agingCard(a) {
 
 function partyScreen(kind, id) {
   const isC = kind === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == id); if (!p) return scrMissing();
-  const rows = ((isC ? S.d.cst : S.d.sst) || {})[id] || [];
+  const rows = stmtRows(kind, id); const per = S.ui.sper || "s"; const hasPrev = isC && S.d.ssp && (S.d.cstp || {})[id];
   const lim = p.lim > 0 ? Math.min(100, Math.round(p.b / p.lim * 100)) : 0;
   const ph = (p.ph || "").replace(/[^\d+]/g, ""); const wa = ph ? ph.replace(/^0/, "20").replace(/^\+/, "") : "";
   const msg = encodeURIComponent(`${S.d.company || ""}\n${isC ? "كشف حساب مختصر" : "رصيد حساب"} — ${p.n}\nالرصيد الحالي: ${nf.format(p.b)} ج${p.lp ? `\nآخر ${isC ? "تحصيل" : "سداد"}: ${nf.format(p.la)} ج يوم ${p.lp}` : ""}`);
@@ -422,18 +451,21 @@ function partyScreen(kind, id) {
       <div class="kpi"><small>${isC ? "القطع" : "الكميات"}</small><b style="font-size:15px">${money(p.q)}</b></div></div>
     ${isC && p.ag && p.b > 0.5 ? agingCard(p.ag) : ""}
     <div class="card"><h3>${ic("doc", 18)} كشف الحساب <span class="mute" style="font-size:11.5px;font-weight:400;margin-right:auto">${S.d.ssn && S.d.ssn.length ? "موسم " + esc(S.d.ssn[0]) : rows.length + " حركة"}</span></h3>
+      <div class="chips" style="margin:2px 0 6px">${[["s", S.d.ssn && S.d.ssn.length ? "الموسم الحالي" : "الكل"], ["m", "الشهر ده"], ["q", "آخر 3 شهور"]].concat(hasPrev ? [["p", "موسم " + S.d.ssp[0]]] : [])
+        .map(([k, n]) => `<button class="chip ${per === k ? "on" : ""}" onclick="setUi('sper','${k}')">${esc(n)}</button>`).join("")}</div>
+      ${per === "p" ? `<div class="ban info" style="margin-bottom:6px">${ic("doc", 16)} أرشيف موسم ${esc(S.d.ssp[0])} — للعرض بس</div>` : ""}
       ${isC ? `<div class="chips" style="margin:2px 0 6px"><button class="chip ${S.ui.sdisc !== "n" ? "on" : ""}" onclick="setUi('sdisc','y')">بالخصم</button><button class="chip ${S.ui.sdisc === "n" ? "on" : ""}" onclick="setUi('sdisc','n')">من غير خصم</button></div>` : ""}
-      ${groups.map(g => `<div class="stmt-month">${mName(g.m)}</div>${g.rows.map(r => stRow(r, kind, id)).join("")}`).join("") || `<div class="empty">مفيش حركات</div>`}</div>
+      ${groups.map(g => `<div class="stmt-month">${mName(g.m)}</div>${g.rows.map(r => stRow(r, kind, id, rows)).join("")}`).join("") || `<div class="empty">مفيش حركات</div>`}</div>
     <button class="btn" onclick="shareDoc('st','${kind}',${id})">${ic("wa", 18)} ابعت الكشف ${isC ? "للعميل" : "للمورد"} (صورة)</button>
   </div></div>`;
 }
-function stRow(r, kind, pid) {
+function stRow(r, kind, pid, list) {
   const d = pd(r[0]); const withDisc = S.ui.sdisc !== "n" && r[8] > 0.004;
   const debit = r[5], credit = r[6]; const isPay = credit > 0.004 && debit <= 0.004;
   const what = r[2] ? `${isPay ? "إيصال" : r[9] === "n" ? "إشعار" : "فاتورة"} ${esc(r[2])}` : ""; const qty = r[3] ? `${nf2.format(r[3])} × ${nf2.format(withDisc || !r[3] ? r[4] : debit / r[3])}` : "";
   const disc = withDisc ? `خصم ${nf2.format(r[8])}` : "";
   if (r[9] === "o") return `<div class="st open"><div class="d"><b>${ic("arrowDn", 15)}</b></div><div class="tx"><div>${esc(r[1])}</div><small>${esc(r[0] ? dLong(r[0]) : "")}</small></div><div class="vl"><b>${money(r[7])}</b><small>رصيد</small></div></div>`;
-  return `<div class="st" ${pid !== undefined && r[2] ? `onclick="openRow('${kind}',${pid},S.d.${kind === "c" ? "cst" : "sst"}[${pid}][${(((kind === "c" ? S.d.cst : S.d.sst) || {})[pid] || []).indexOf(r)}])"` : ""}><div class="d">${d ? `<b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small>` : `<b>—</b>`}</div>
+  return `<div class="st" ${pid !== undefined && r[2] ? `onclick="openRow('${kind}',${pid},stmtRows('${kind}',${pid})[${(list || []).indexOf(r)}])"` : ""}><div class="d">${d ? `<b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small>` : `<b>—</b>`}</div>
     <div class="tx"><div>${esc(r[1])}</div><small>${[what, qty, disc].filter(Boolean).join(" · ")}</small></div>
     <div class="vl"><b class="${isPay ? "up" : ""}">${money(isPay ? credit : withDisc ? debit + r[8] : debit, 0, isPay ? "−" : debit ? "+" : "")}</b><small>رصيد ${money(r[7])}</small></div></div>`;
 }
@@ -449,7 +481,10 @@ function scrCheques() {
   const tot = rows.reduce((a, [c]) => a + c[2] - (f === "done" ? 0 : c[3]), 0);
   const chips = [["open", "المفتوحة"], ["late", "متأخرة"], ["today", "النهارده"], ["week", "الأسبوع"], ["month", "الشهر"], ["bank", "في البنك"], ["done", "اتحصلت"], ["back", "مرتدة"], ["all", "الكل"]];
   const shown = rows.slice(0, S.ui.chlim || 100);
-  return `<div class="screen">${topBar("حافظة الشيكات", `${all.length} شيك`)}
+  const cal = S.ui.cview === "cal";
+  const seg = `<span class="seg"><button class="${cal ? "" : "on"}" onclick="setUi('cview','list')">قائمة</button><button class="${cal ? "on" : ""}" onclick="setUi('cview','cal')">تقويم</button></span>`;
+  if (cal) return `<div class="screen">${topBar("حافظة الشيكات", `${all.length} شيك`, { right: seg })}<div class="body" style="padding-top:4px">${chqCalendar()}</div>${nav()}</div>`;
+  return `<div class="screen">${topBar("حافظة الشيكات", `${all.length} شيك`, { right: seg })}
   <div class="body" style="padding-top:4px">
     <div class="search">${ic("search", 18, "var(--mute)")}<input placeholder="عميل، بنك، رقم شيك، مستفيد…" value="${esc(S.ui.chq || "")}" oninput="qInput('chq', this.value)">${S.ui.chq ? `<button onclick="setUi('chq','')">${ic("x", 18, "var(--mute)")}</button>` : ""}</div>
     <div class="chips">${chips.map(([k, n]) => { const c = cnt(k); return `<button class="chip ${f === k ? "on" : ""}" onclick="setUi('cf','${k}')">${n}${c ? `<span class="n">${c}</span>` : ""}</button>`; }).join("")}</div>
@@ -549,6 +584,65 @@ function scrInvoices() {
   </div></div>`;
 }
 
+/* one search for everything (owner 2026-12-02): customers, suppliers, invoices, vouchers, cheques, items */
+function scrSearch() {
+  const raw = S.ui.gq || ""; const q = norm(raw); const d = S.d; const lim = 8; let html = "";
+  const sec = (title, items) => items.length ? `<div class="card"><h3>${title} <span class="mute" style="font-size:11.5px;font-weight:400;margin-right:auto">${items.length > lim ? lim + " من " + items.length : items.length}</span></h3>${items.slice(0, lim).join("")}</div>` : "";
+  if (q.length >= 1) {
+    const cu = (d.cust || []).filter(x => norm(x.n + " " + (x.ph || "")).includes(q)).map(x => partyRow(x, "c"));
+    const su = (d.sup || []).filter(x => norm(x.n + " " + (x.ph || "")).includes(q)).map(x => partyRow(x, "s"));
+    const iv = [...(d.sinv || []).map(r => ["s", r]), ...(d.pinv || []).map(r => ["p", r])].filter(([, r]) => norm(r[0] + " " + r[2]).includes(q))
+      .map(([t, r]) => `<div class="li" onclick="open_invd('${t}','${esc(r[5])}|${esc(r[0])}')"><span class="av">${ic(t === "s" ? "doc" : "cart", 18)}</span><div class="tx"><div>${t === "s" ? "فاتورة" : "مشتريات"} ${esc(r[0])} — ${esc(r[2])}</div><small>${esc(dShort(r[1]))}</small></div><div class="vl"><b>${money(r[3])}</b></div></div>`);
+    const pn = (k, id) => (((k === "c" ? d.cust : d.sup) || []).find(x => x.id == id) || {}).n || "";
+    const rc = (d.rcp || []).map((r, i) => [r, i]).filter(([r]) => norm(r[2] + " " + pn(r[0], r[1]) + " " + r[7]).includes(q))
+      .map(([r, i]) => `<div class="li" onclick="open_rcp(${i})"><span class="av">${ic("receipt", 18)}</span><div class="tx"><div>${r[0] === "c" ? "سند قبض" : "سند صرف"} ${esc(r[2])} — ${esc(pn(r[0], r[1]))}</div><small>${esc(dShort(r[3]))} · ${esc(r[4])}</small></div><div class="vl"><b>${money(r[5])}</b></div></div>`);
+    const ch = (d.chq || []).map((c, i) => [c, i]).filter(([c]) => norm([c[0], c[1], c[4], c[6], c[7], c[9]].join(" ")).includes(q))
+      .map(([c, i]) => `<div class="li" onclick="chqSheet(${i})"><span class="av" style="background:${bankColor(c[4])}22;color:${bankColor(c[4])}">${ic("bank", 18)}</span><div class="tx"><div>${esc(c[1])}</div><small>${esc(c[4] || "")} ${esc(c[6] || "")} · ${esc(dShort(c[10]))}</small></div><div class="vl"><b>${money(c[2])}</b></div></div>`);
+    const it = (d.stk || []).map((x, i) => [x, i]).filter(([x]) => norm(x[1] + " " + x[0]).includes(q))
+      .map(([x, i]) => `<div class="li" onclick="stkSheet(${i})"><span class="av">${ic("box", 18)}</span><div class="tx"><div>${esc(x[1])}</div><small>${esc(x[0])} · ${esc(x[3])}</small></div><div class="vl"><b>${money(x[4], 1)}</b></div></div>`);
+    html = sec("العملاء", cu) + sec("الموردين", su) + sec("الفواتير", iv) + sec("السندات", rc) + sec("الشيكات", ch) + sec("الأصناف", it);
+    if (!html) html = `<div class="empty"><span class="big">🔎</span>مفيش نتايج لـ «${esc(raw)}»</div>`;
+  } else html = `<div class="empty" style="padding:30px 10px">اكتب اسم عميل أو مورد، رقم فاتورة أو سند، رقم شيك أو اسم صنف</div>`;
+  return `<div class="screen">${topBar("بحث", "")}<div class="body" style="padding-top:4px">
+    <div class="search">${ic("search", 18, "var(--mute)")}<input id="gq" placeholder="ابحث في كل حاجة…" value="${esc(raw)}" oninput="qInput('gq', this.value)">${raw ? `<button onclick="setUi('gq','')">${ic("x", 18, "var(--mute)")}</button>` : ""}</div>
+    ${html}</div></div>`;
+}
+
+/* cheques by due day (owner 2026-12-02): month grid, what we receive (green) and what we pay (red) */
+function chqCalendar() {
+  const all = (S.d.chq || []).map((c, i) => [c, i]).filter(([c]) => !["محصل", "مرتد", "مرتد له"].includes(c[8]) && c[2] - c[3] > 0.004 && c[10]);
+  const co = norm(S.d.company || "~"); const ours = c => norm(c[1]) === co || norm(c[7]) === co;           // cheques from our own cheque book
+  const today = S.d.today || new Date().toISOString().slice(0, 10);
+  const ym = S.ui.cym || today.slice(0, 7); const [y, m] = ym.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)); const days = new Date(Date.UTC(y, m, 0)).getUTCDate(); const lead = (first.getUTCDay() + 1) % 7;   // week starts Saturday
+  const by = {}; all.forEach(([c, i]) => { if (c[10].slice(0, 7) !== ym) return; (by[c[10]] = by[c[10]] || []).push([c, i]); });
+  const sel = S.ui.cday && S.ui.cday.slice(0, 7) === ym ? S.ui.cday : "";
+  const inM = all.filter(([c]) => c[10].slice(0, 7) === ym); const rin = inM.filter(([c]) => !ours(c) && c[8] !== "مباع").reduce((a, [c]) => a + c[2] - c[3], 0);
+  const rout = inM.filter(([c]) => ours(c)).reduce((a, [c]) => a + c[2] - c[3], 0);
+  const shift = k => { const dt = new Date(Date.UTC(y, m - 1 + k, 1)); return dt.toISOString().slice(0, 7); };
+  let cells = ""; for (let i = 0; i < lead; i++) cells += `<span></span>`;
+  for (let dd = 1; dd <= days; dd++) {
+    const key = `${ym}-${String(dd).padStart(2, "0")}`; const l = by[key] || []; const a = l.filter(([c]) => !ours(c)).length, b = l.filter(([c]) => ours(c)).length;
+    cells += `<button class="cd ${key === today ? "td" : ""} ${key === sel ? "sl" : ""} ${key < today && l.length ? "late" : ""}" onclick="setUi('cday','${key}')"><b>${dd}</b>${a ? `<i class="in">${a}</i>` : ""}${b ? `<i class="out">${b}</i>` : ""}</button>`;
+  }
+  const list = sel ? (by[sel] || []) : [];
+  return `<div class="card"><div class="calh"><button class="ibtn2" onclick="setUi('cym','${shift(-1)}')">${ic("back", 18)}</button><b>${MONTHS[m - 1]} ${y}</b><button class="ibtn2" onclick="setUi('cym','${shift(1)}')" style="transform:scaleX(-1)">${ic("back", 18)}</button></div>
+    <div class="calw">${["سبت", "حد", "اتنين", "تلات", "أربع", "خميس", "جمعة"].map(x => `<span>${x}</span>`).join("")}</div><div class="cal">${cells}</div>
+    <div class="legend" style="margin-top:8px"><span><i style="background:var(--up)"></i>لينا ${money(rin)} ج</span><span><i style="background:var(--dn)"></i>علينا ${money(rout)} ج</span></div></div>
+    ${sel ? `<div class="card"><h3>${esc(dLong(sel))} <span class="mute" style="font-size:11.5px;font-weight:400;margin-right:auto">${list.length} شيك</span></h3>${list.map(([c, i]) => `<div class="li" onclick="chqSheet(${i})"><span class="av" style="background:${ours(c) ? "var(--dnbg)" : bankColor(c[4]) + "22"};color:${ours(c) ? "var(--dn)" : bankColor(c[4])}">${ic("bank", 18)}</span><div class="tx"><div>${esc(ours(c) ? "لـ " + c[9] : c[1])}</div><small>${esc(c[4] || "")} · ${esc(c[8] || "معانا")}</small></div><div class="vl"><b class="${ours(c) ? "dn" : "up"}">${money(c[2] - c[3])}</b></div></div>`).join("") || `<div class="empty" style="padding:12px">مفيش شيكات اليوم ده</div>`}</div>` : ""}`;
+}
+
+/* statement period / previous season (owner 2026-12-02) */
+function stmtRows(kind, id) {
+  const per = S.ui.sper || "s"; const isC = kind === "c";
+  if (per === "p" && isC) return ((S.d.cstp || {})[id]) || [];
+  const rows = ((isC ? S.d.cst : S.d.sst) || {})[id] || []; if (per === "s") return rows;
+  const today = S.d.today || new Date().toISOString().slice(0, 10); const from = per === "m" ? today.slice(0, 8) + "01" : (() => { const d = new Date(today); d.setMonth(d.getMonth() - 3); return d.toISOString().slice(0, 10); })();
+  const before = rows.filter(r => r[9] === "o" || (r[0] && r[0] < from)); const after = rows.filter(r => r[9] !== "o" && (!r[0] || r[0] >= from));
+  const ob = before.length ? before[before.length - 1][7] : 0;
+  return [[from, "رصيد أول الفترة", "", 0, 0, 0, 0, ob, 0, "o"], ...after];
+}
+
 /* one invoice in full (owner 2026-12-01): lines, before / after discount, paid, previous and current balance */
 function invDetail(t, key) {
   const v = ((t === "s" ? S.d.sid : S.d.pid) || {})[key]; if (!v) return scrMissing();
@@ -632,8 +726,13 @@ function scrSettings() {
   <div class="body" style="padding-top:4px">
     <div class="card"><div class="row">${ic("bell", 18)}<div class="sp"><b style="font-size:14px">إشعار لما تحصل تحديثات</b><br><small class="mute">يوصلك إشعار حتى والتطبيق مقفول لما يتسجّل جديد على البرنامج (فواتير، تحصيلات، شيكات)</small></div>
       <button class="switch ${pm ? "on" : ""}" onclick="${pm ? "pushOff()" : "pushOn('each')"}"></button></div>
-      ${pm ? `<div class="chips" style="margin-top:10px">${modes.map(([k, n]) => `<button class="chip ${pm === k ? "on" : ""}" onclick="pushOn('${k}')">${n}</button>`).join("")}</div>` : ""}
+      ${pm ? `<div class="chips" style="margin-top:10px">${modes.map(([k, n]) => `<button class="chip ${pm === k ? "on" : ""}" onclick="pushOn('${k}')">${n}</button>`).join("")}</div>
+        <small class="mute" style="display:block;margin-top:10px">ابعتلي إشعار عن:</small>
+        <div class="chips" style="margin-top:6px;flex-wrap:wrap">${PTYPES.map(([k, n]) => `<button class="chip ${ls.get(LS.ptypes, "inv,col,chq,pur,low").split(",").includes(k) ? "on" : ""}" onclick="togType('${k}')">${ls.get(LS.ptypes, "inv,col,chq,pur,low").split(",").includes(k) ? "✓ " : ""}${n}</button>`).join("")}</div>` : ""}
       ${ios && !standalone ? `<div class="ban info" style="margin-top:10px">على آيفون: الإشعارات بتشتغل بس لو التطبيق متثبّت على الشاشة الرئيسية (زرار المشاركة ← Add to Home Screen) وتفتحه من هناك.</div>` : ""}</div>
+    <div class="card"><h3>${ic("grid", 18)} الشركات على الموبايل ده</h3>
+      ${companies().map(x => `<div class="li" onclick="switchTo('${x.b}')"><span class="av">${esc(initial(x.n || "ش"))}</span><div class="tx"><div>${esc(x.n || "شركة")}</div><small>${x.b === S.cfg.b ? "المفتوحة دلوقتي" : "دوس للتنقّل"}</small></div>${x.b === S.cfg.b ? `<span class="tag up">✓</span>` : ""}</div>`).join("")}
+      <button class="btn sec" style="margin-top:8px" onclick="addCompany()">＋ إضافة شركة تانية</button></div>
     <div class="card"><h3>${ic("link", 18)} الربط بالبرنامج</h3>
       <div class="kv"><span>الشركة</span><span>${esc(S.d ? S.d.company : "—")}</span></div><div class="kv"><span>آخر بيانات من البرنامج</span><span>${S.d ? esc(dShort(S.d.at)) + " " + esc(clock(S.d.at)) : "—"}</span></div>
       <div class="kv"><span>آخر تحديث على الموبايل</span><span>${S.got ? esc(clock(S.got)) + " · " + ago(S.got) : "—"}</span></div>
@@ -657,7 +756,8 @@ function scrPair(msg) {
       <div><b>3</b><span>${ios ? "من Safari دوس زرار المشاركة ⎋ وبعدين «Add to Home Screen»" : "من القائمة ⋮ اختار «تثبيت التطبيق» أو «Add to Home screen»"}</span></div></div>
     <div class="card"><small class="mute">أو الصق اللينك اللي اتبعتلك من البرنامج:</small><input class="field" id="paste" placeholder="https://…#…" style="margin-top:6px">
       <button class="btn" style="margin-top:8px" onclick="pasteLink()">ربط</button></div>
-    ${standalone ? "" : `<small class="mute" style="text-align:center">بعد الربط ثبّت التطبيق على الشاشة الرئيسية علشان يفتح زي أي تطبيق.</small>`}</div>`;
+    ${standalone ? "" : `<small class="mute" style="text-align:center">بعد الربط ثبّت التطبيق على الشاشة الرئيسية علشان يفتح زي أي تطبيق.</small>`}
+    ${profs().length ? `<button class="btn sec" onclick="switchTo(profs()[profs().length - 1].b)">رجوع للشركة اللي كانت مفتوحة</button>` : ""}</div>`;
 }
 
 /* ================================================================= router */
@@ -681,6 +781,7 @@ function render() {
   try { app.innerHTML = c ? c.fn() : (ROUTES[S.tab] || scrHome)(); }
   catch (e) { console.error(e); app.innerHTML = `<div class="pair"><h1>حصلت مشكلة في العرض</h1><p class="mute">${esc(e.message)}</p><button class="btn" onclick="S.stack=[];tab('home')">الرئيسية</button></div>`; }
   if (_view === (c ? c.key : S.tab)) window.scrollTo(0, y); else window.scrollTo(0, 0);
+  motion(c ? c.key : S.tab);
   _view = c ? c.key : S.tab;
 }
 /* iPhone draws the status bar area from the page colour: dark green above the green header, light above the light screens (no white haze) */
@@ -699,6 +800,7 @@ const open_sup = id => push("s" + id, () => partyScreen("s", id));
 const open_sups = () => push("sups", () => listScreen("s"));
 const open_tr = () => push("tr", scrTreasury);
 const open_inv = () => push("inv", scrInvoices);
+const open_search = () => { push("search", scrSearch); setTimeout(() => { const i = $("#gq"); if (i) i.focus(); }, 60); };
 const open_invd = (t, key) => push("iv" + t + key, () => invDetail(t, key));
 const open_rcp = i => push("rc" + i, () => rcpDetail(i));
 function openRow(kind, pid, r) {          // a statement line -> its invoice / voucher
@@ -747,7 +849,7 @@ async function shareDoc(what, t, key) {
 }
 const N2 = v => nf2.format(Math.round((+v || 0) * 100) / 100);
 function stDoc(kind, id) {
-  const isC = kind === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == id); const rows = ((isC ? S.d.cst : S.d.sst) || {})[id] || []; if (!p) return null;
+  const isC = kind === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == id); const rows = stmtRows(kind, id); if (!p) return null;
   const wd = isC && S.ui.sdisc !== "n";
   const head = wd ? ["التاريخ", "البيان", "مدين", "خصم", "دائن", "الرصيد"] : ["التاريخ", "البيان", "مدين", "دائن", "الرصيد"];
   const body = rows.map(r => { const deb = r[9] === "o" ? "" : r[5] ? N2(wd ? r[5] + r[8] : r[5]) : ""; const cr = r[6] ? N2(r[6]) : "";
@@ -798,7 +900,14 @@ async function drawDoc(doc) {
 /* ================================================================= settings actions */
 function applyTheme() { document.documentElement.setAttribute("data-theme", "light"); }      // always light (owner 2026-11-30)
 function setTheme(t) { ls.set(LS.theme, t); applyTheme(); render(); }
-function unlink() { if (!confirm("متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return; if (ls.get(LS.push)) pushOff(); clearTimeout(_pollT); [LS.cfg, LS.data, LS.at, LS.got, LS.pin, LS.dev].forEach(ls.del); S.cfg = null; S.d = null; S.stack = []; S.devSt = ""; S.devErr = ""; render(); }
+function unlink() {
+  const others = profs().filter(x => x.b !== ((S.cfg && S.cfg.b) || (dev() || {}).b));
+  if (!confirm(others.length ? "فصل الشركة دي بس من الموبايل؟ الشركات التانية هتفضل." : "متأكد؟ البيانات والربط هيتمسحوا من الموبايل ده.")) return;
+  if (ls.get(LS.push)) pushOff(true); clearTimeout(_pollT); const b = (S.cfg && S.cfg.b) || (dev() || {}).b;
+  clearActive(); if (b) { ls.del("tz.p." + b); ls.set(LS.profs, JSON.stringify(others)); }
+  if (others.length) { switchTo(others[0].b); return; }
+  ls.del(LS.pin); render();
+}
 function pasteLink() {
   const r = cfgFromText($("#paste").value);
   if (r === "old") { toast("حدّث البرنامج على الكمبيوتر الأول"); return; }
@@ -811,7 +920,7 @@ async function rpc(fn, body) {
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.text()).slice(0, 200)); return r;
 }
-async function pushOn(mode) {
+async function pushOn(mode, quiet) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (ios && !standalone) { toast("ثبّت التطبيق على الشاشة الرئيسية الأول وافتحه من هناك"); return; }
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { toast("الموبايل ده مش بيدعم الإشعارات"); return; }
@@ -823,17 +932,31 @@ async function pushOn(mode) {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(S.d.vapid) });
     const j = sub.toJSON();
-    await rpc("tz_sub_set", { p_box: S.cfg.b, p_endpoint: j.endpoint, p_sub: JSON.stringify(j), p_mode: mode });
-    ls.set(LS.push, mode); toast(mode === "each" ? "هيوصلك إشعار مع كل تحديث ✓" : mode === "hour" ? "هيوصلك ملخص كل ساعة ✓" : "هيوصلك ملخص اليوم بالليل ✓"); render();
+    const types = ls.get(LS.ptypes, "inv,col,chq,pur,low");
+    await rpc("tz_sub_set", { p_box: S.cfg.b, p_endpoint: j.endpoint, p_sub: JSON.stringify(j), p_mode: mode + "|" + types });
+    ls.set(LS.push, mode); if (quiet) { render(); return; } toast(mode === "each" ? "هيوصلك إشعار مع كل تحديث ✓" : mode === "hour" ? "هيوصلك ملخص كل ساعة ✓" : "هيوصلك ملخص اليوم بالليل ✓"); render();
   } catch (e) { console.error(e); toast("مقدرناش نفعّل الإشعارات — اتأكد من النت وجرّب تاني"); }
 }
-async function pushOff() {
+async function pushOff(quiet) {
   try {
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
-    if (sub) { const ep = sub.endpoint; await sub.unsubscribe(); await rpc("tz_sub_del", { p_endpoint: ep }).catch(() => {}); }
+    if (sub) {
+      const ep = sub.endpoint; const others = profs().some(x => x.b !== S.cfg.b && (JSON.parse(ls.get("tz.p." + x.b, "{}")).push));
+      await rpc("tz_sub_del2", { p_endpoint: ep, p_box: S.cfg.b }).catch(() => rpc("tz_sub_del", { p_endpoint: ep }).catch(() => {}));
+      if (!others) await sub.unsubscribe();
+    }
   } catch (e) {}
-  ls.del(LS.push); toast("اتقفلت الإشعارات"); render();
+  ls.del(LS.push); if (!quiet) { toast("اتقفلت الإشعارات"); render(); }
 }
+const PTYPES = [["inv", "فواتير المبيعات"], ["col", "التحصيلات"], ["chq", "الشيكات"], ["pur", "المشتريات والمدفوعات"], ["low", "أصناف قرّبت تخلص"]];
+function togType(t) {
+  const cur = new Set(ls.get(LS.ptypes, "inv,col,chq,pur,low").split(",").filter(Boolean));
+  cur.has(t) ? cur.delete(t) : cur.add(t);
+  if (!cur.size) { toast("سيب نوع واحد على الأقل — أو اقفل الإشعارات"); return; }
+  ls.set(LS.ptypes, [...cur].join(",")); render(); const m = ls.get(LS.push); if (m) pushOn(m, true);
+}
+/* number on the app icon = alerts waiting (iPhone 16.4+ when the app is on the home screen) */
+function appBadge() { try { const n = S.d ? K().alerts : 0; if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {} }
 
 /* ---- PIN lock (hash stored, never the PIN itself) */
 async function h(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("tz|" + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
@@ -882,3 +1005,45 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(() => { if (document.visibilityState === "visible" && S.cfg && !S.locked) pull(); }, 120000);
 boot();
+/* ================= light motion (2026-12-02) ================= */
+let _lastView = "";
+function motion(viewKey) {
+  const app = $("#app"); if (!app) return;
+  const fresh = viewKey !== _lastView; _lastView = viewKey;
+  if (!fresh || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter");
+  setTimeout(() => app.classList.remove("enter"), 900);
+  countUp(app.querySelectorAll(".kpi b, .hero b, .bigamt, .kv.tb b"));
+}
+/* the big numbers count up from 0 the first time a screen opens */
+function countUp(els) {
+  els.forEach(el => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      const m = n.nodeValue.match(/[\d,]+(\.\d+)?/); if (!m) continue;
+      const target = parseFloat(m[0].replace(/,/g, "")); if (!(target > 0)) break;
+      const dec = (m[1] || "").length - 1 > 0 ? m[1].length - 1 : 0; const pre = n.nodeValue.slice(0, m.index), post = n.nodeValue.slice(m.index + m[0].length);
+      const fmt = v => v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      const node = n, t0 = performance.now(), dur = 700;
+      const step = t => { const p = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - p, 3); node.nodeValue = pre + fmt(target * e) + post; if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); break;
+    }
+  });
+}
+
+/* ================= pull down to refresh (owner 2026-12-02) ================= */
+(function () {
+  let y0 = null, dy = 0, el = null; const MAX = 90, GO = 64;
+  const ind = () => el || (el = Object.assign(document.createElement("div"), { className: "ptr", innerHTML: ic("refresh", 20) }), document.body.append(el), el);
+  addEventListener("touchstart", e => { y0 = (scrollY <= 0 && S.d && !S.locked && !document.querySelector(".sheet.on") && e.touches.length === 1) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (y0 === null) return; dy = Math.max(0, Math.min(MAX, (e.touches[0].clientY - y0) * .5)); if (scrollY > 0) { y0 = null; dy = 0; }
+    const i = ind(); i.style.transform = `translate(-50%, ${dy - 44}px) rotate(${dy * 4}deg)`; i.style.opacity = Math.min(1, dy / GO); i.classList.toggle("ready", dy >= GO);
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    if (y0 === null || !el) { y0 = null; return; } const go = dy >= GO; y0 = null;
+    if (go) { el.classList.add("spin2"); el.style.transform = "translate(-50%, 18px)"; Promise.resolve(pull(true)).finally(() => setTimeout(() => { el.classList.remove("spin2"); el.style.transform = "translate(-50%, -44px)"; el.style.opacity = 0; }, 400)); }
+    else { el.style.transform = "translate(-50%, -44px)"; el.style.opacity = 0; }
+  });
+})();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) appBadge(); });
