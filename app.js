@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.3.1";
+const VERSION = "1.3.2";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -1003,8 +1003,14 @@ async function boot() {
   S.online = navigator.onLine;
   if (ls.get(LS.pin) && !(S.cfg && S.cfg.fresh)) S.locked = true;
   history.replaceState({ d: 0 }, "");
-  const sp = $("#splash"); render(); if (sp) { }
+  render(); hideSplash();
   if (S.cfg && !S.locked) pull();
+}
+/* 1.3.2: opening screen (owner design) — stays at least ~1 second, then fades out */
+const T0 = Date.now();
+function hideSplash() {
+  const sp = document.getElementById("splash"); if (!sp) return;
+  setTimeout(() => { sp.classList.add("out"); setTimeout(() => sp.remove(), 450); }, Math.max(0, 1000 - (Date.now() - T0)));
 }
 window.addEventListener("online", () => { S.online = true; pull(); });
 window.addEventListener("offline", () => { S.online = false; render(); });
