@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.3.5";
+const VERSION = "1.3.7";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -309,7 +309,7 @@ function syncLine() {
   return `<div class="sync">${ic("cloud", 13, "#BFE3CD")} متصل — البيانات ${ago(S.d.at)}${pcNote}</div>`;
 }
 function nav() {
-  const t = [["home", "home", "الرئيسية"], ["cust", "users", "العملاء"], ["chq", "cheque", "الشيكات"], ["stock", "box", "المخزن"], ["more", "grid", "المزيد"]];
+  const t = [["home", "home", "الرئيسية"], ["cust", "users", "العملاء"], ["chq", "cheque", "الشيكات"], ["sup", "truck", "الموردين"], ["more", "grid", "المزيد"]];
   return `<nav class="nav">${t.map(([k, i, n]) => `<button class="${S.tab === k ? "on" : ""}" onclick="tab('${k}')">${ic(i, 22)}${n}</button>`).join("")}</nav>`;
 }
 function partyRow(p, kind) {
@@ -540,7 +540,7 @@ function scrMore() {
   const k = K();
   return `<div class="screen">${topBar("المزيد", "")}
   <div class="body" style="padding-top:4px">
-    <div class="tiles">${tile("open_tr()", "bank", "الخزنة والبنوك", "#0B6B53")}${tile("open_sups()", "truck", "الموردين", "#A4691A")}${tile("open_inv()", "doc", "الفواتير", "#2C5BA8")}
+    <div class="tiles">${tile("open_tr()", "bank", "الخزنة والبنوك", "#0B6B53")}${tile("tab('stock')", "box", "المخزن", "#A4691A")}${tile("open_inv()", "doc", "الفواتير", "#2C5BA8")}
       ${tile("open_rep()", "chart", "التقارير", "#7A4FB5")}${tile("open_prod()", "factory", "الإنتاج", "#0E7C86")}${tile("open_alerts()", "bell", "التنبيهات", "#B4432F", k.alerts)}
       ${tile("open_settings()", "gear", "الإعدادات", "#4F625B")}</div>
     <div class="card"><div class="row">${ic("cloud", 18, "var(--up)")}<div class="sp"><b style="font-size:13.5px">آخر بيانات من البرنامج</b><br><small class="mute">${esc(dLong(S.d.at))} · ${esc(clock(S.d.at))} (${ago(S.d.at)})</small></div>
@@ -774,7 +774,7 @@ function scrPair(msg) {
 }
 
 /* ================================================================= router */
-const ROUTES = { home: scrHome, cust: () => listScreen("c"), chq: scrCheques, stock: scrStock, more: scrMore };
+const ROUTES = { home: scrHome, cust: () => listScreen("c"), sup: () => listScreen("s"), chq: scrCheques, stock: scrStock, more: scrMore };
 let _view = null;
 function current() { return S.stack.length ? S.stack[S.stack.length - 1] : null; }
 function render() {
@@ -814,7 +814,7 @@ function goBack() { if (S.stack.length) history.back(); }
 window.addEventListener("popstate", () => { if (closeSheet()) { history.pushState({ d: S.stack.length }, ""); return; } if (S.stack.length) { S.stack.pop(); render(); } });
 const open_cust = id => push("c" + id, () => partyScreen("c", id));
 const open_sup = id => push("s" + id, () => partyScreen("s", id));
-const open_sups = () => push("sups", () => listScreen("s"));
+const open_sups = () => tab("sup");               /* suppliers are a tab now (owner 2026-12-04) */
 const open_tr = () => push("tr", scrTreasury);
 const open_inv = () => push("inv", scrInvoices);
 const open_search = () => { push("search", scrSearch); setTimeout(() => { const i = $("#gq"); if (i) i.focus(); }, 60); };
