@@ -357,3 +357,21 @@ body.dtop, body.dtop #app { background: #042C25; }
 #splash .sp-tag { color: #C9DDD5; font-size: 15px; margin-top: 18px; animation: spIn .7s .16s cubic-bezier(.2,.8,.2,1) both; }
 #splash .sp-foot { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 60px); text-align: center; color: #8FB0A5; font-size: 12px; letter-spacing: 4px; direction: ltr; }
 @keyframes spIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* 1.3.3 — lines that lower the balance (payments, returns, credit notes) in light red; send-statement choice */
+.st.down { background: #FDECEC; border-radius: 10px; padding: 9px 8px; margin: 2px 0; border-top-color: transparent; box-shadow: inset -3px 0 0 #E5484D; }
+.st.down + .st { border-top-color: transparent; }
+.st.down .d { background: #fff; }
+.st.down .vl b.dn { color: #B42318; }
+.stopt { border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 8px; cursor: pointer; align-items: center; }
+.stopt.def { border-color: var(--up); }
+.stopt b { font-weight: 800; font-size: 15px; white-space: nowrap; }
+/* 1.3.5 (owner chose design B, 2026-12-04): Liquid-glass tab bar — clear frosted glass, green icons, the open section in a green glass bubble with a gold icon */
+.nav { background: linear-gradient(180deg, rgba(255,255,255,.42), rgba(220,236,230,.30)); border: 1px solid rgba(255,255,255,.7);
+       -webkit-backdrop-filter: blur(26px) saturate(210%); backdrop-filter: blur(26px) saturate(210%);
+       box-shadow: 0 16px 40px rgba(4,44,37,.22), inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -8px 18px rgba(4,44,37,.06); }
+.nav button { color: #0E4A3D; }
+.nav button.on { background: linear-gradient(160deg, #118060, #042C25); color: #F1D78A; box-shadow: 0 8px 20px rgba(4,44,37,.4), inset 0 1px 0 rgba(255,255,255,.3); }
+:root[data-theme="dark"] .nav { background: linear-gradient(180deg, rgba(40,60,54,.55), rgba(19,32,28,.62)); border-color: rgba(255,255,255,.12);
+       box-shadow: 0 16px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14); }
+:root[data-theme="dark"] .nav button { color: rgba(255,255,255,.72); }
+:root[data-theme="dark"] .nav button.on { background: linear-gradient(160deg, #118060, #042C25); color: #F1D78A; }

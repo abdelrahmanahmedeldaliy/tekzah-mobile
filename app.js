@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.3.2";
+const VERSION = "1.3.5";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -456,24 +456,24 @@ function partyScreen(kind, id) {
       <div class="kpi"><small>${isC ? "التحصيلات" : "المدفوع"}</small><b style="font-size:15px" class="up">${money(p.p)}</b></div>
       <div class="kpi"><small>${isC ? "القطع" : "الكميات"}</small><b style="font-size:15px">${money(p.q)}</b></div></div>
     ${isC && p.ag && p.b > 0.5 ? agingCard(p.ag) : ""}
-    <div class="card"><h3>${ic("doc", 18)} كشف الحساب <span class="mute" style="font-size:11.5px;font-weight:400;margin-right:auto">${S.d.ssn && S.d.ssn.length ? "موسم " + esc(S.d.ssn[0]) : rows.length + " حركة"}</span></h3>
-      <div class="chips" style="margin:2px 0 6px">${[["s", S.d.ssn && S.d.ssn.length ? "الموسم الحالي" : "الكل"], ["m", "الشهر ده"], ["q", "آخر 3 شهور"]].concat(hasPrev ? [["p", "موسم " + S.d.ssp[0]]] : [])
+    <div class="card"><h3>${ic("doc", 18)} كشف الحساب <span class="mute" style="font-size:11.5px;font-weight:400;margin-right:auto">${seasonOf("", kind) ? "موسم " + esc(seasonOf("", kind)) : rows.length + " حركة"}</span></h3>
+      <div class="chips" style="margin:2px 0 6px">${[["s", seasonOf("", kind) ? "الموسم الحالي" : "الكل"], ["m", "الشهر ده"], ["q", "آخر 3 شهور"]].concat(hasPrev ? [["p", "موسم " + S.d.ssp[0]]] : [])
         .map(([k, n]) => `<button class="chip ${per === k ? "on" : ""}" onclick="setUi('sper','${k}')">${esc(n)}</button>`).join("")}</div>
       ${per === "p" ? `<div class="ban info" style="margin-bottom:6px">${ic("doc", 16)} أرشيف موسم ${esc(S.d.ssp[0])} — للعرض بس</div>` : ""}
       ${isC ? `<div class="chips" style="margin:2px 0 6px"><button class="chip ${S.ui.sdisc !== "n" ? "on" : ""}" onclick="setUi('sdisc','y')">بالخصم</button><button class="chip ${S.ui.sdisc === "n" ? "on" : ""}" onclick="setUi('sdisc','n')">من غير خصم</button></div>` : ""}
       ${groups.map(g => `<div class="stmt-month">${mName(g.m)}</div>${g.rows.map(r => stRow(r, kind, id, rows)).join("")}`).join("") || `<div class="empty">مفيش حركات</div>`}</div>
-    <button class="btn" onclick="shareDoc('st','${kind}',${id})">${ic("wa", 18)} ابعت الكشف ${isC ? "للعميل" : "للمورد"} (صورة)</button>
+    <button class="btn" onclick="${isC ? `askStmt(${id})` : `shareDoc('st','${kind}',${id})`}">${ic("wa", 18)} ابعت الكشف ${isC ? "للعميل" : "للمورد"} (صورة)</button>
   </div></div>`;
 }
 function stRow(r, kind, pid, list) {
   const d = pd(r[0]); const withDisc = S.ui.sdisc !== "n" && r[8] > 0.004;
-  const debit = r[5], credit = r[6]; const isPay = credit > 0.004 && debit <= 0.004;
+  const debit = r[5], credit = r[6]; const isPay = credit > 0.004 && debit <= 0.004; const down = isPay || debit < -0.004;
   const what = r[2] ? `${isPay ? "إيصال" : r[9] === "n" ? "إشعار" : "فاتورة"} ${esc(r[2])}` : ""; const qty = r[3] ? `${nf2.format(r[3])} × ${nf2.format(withDisc || !r[3] ? r[4] : debit / r[3])}` : "";
   const disc = withDisc ? `خصم ${nf2.format(r[8])}` : "";
   if (r[9] === "o") return `<div class="st open"><div class="d"><b>${ic("arrowDn", 15)}</b></div><div class="tx"><div>${esc(r[1])}</div><small>${esc(r[0] ? dLong(r[0]) : "")}</small></div><div class="vl"><b>${money(r[7])}</b><small>رصيد</small></div></div>`;
-  return `<div class="st" ${pid !== undefined && r[2] ? `onclick="openRow('${kind}',${pid},stmtRows('${kind}',${pid})[${(list || []).indexOf(r)}])"` : ""}><div class="d">${d ? `<b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small>` : `<b>—</b>`}</div>
+  return `<div class="st${down ? " down" : ""}" ${pid !== undefined && r[2] ? `onclick="openRow('${kind}',${pid},stmtRows('${kind}',${pid})[${(list || []).indexOf(r)}])"` : ""}><div class="d">${d ? `<b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small>` : `<b>—</b>`}</div>
     <div class="tx"><div>${esc(r[1])}</div><small>${[what, qty, disc].filter(Boolean).join(" · ")}</small></div>
-    <div class="vl"><b class="${isPay ? "up" : ""}">${money(isPay ? credit : withDisc ? debit + r[8] : debit, 0, isPay ? "−" : debit ? "+" : "")}</b><small>رصيد ${money(r[7])}</small></div></div>`;
+    <div class="vl"><b class="${down ? "dn" : ""}">${money(isPay ? credit : withDisc ? debit + r[8] : debit, 0, isPay ? "−" : debit ? "+" : "")}</b><small>رصيد ${money(r[7])}</small></div></div>`;
 }
 
 function scrCheques() {
@@ -639,14 +639,21 @@ function chqCalendar() {
 }
 
 /* statement period / previous season (owner 2026-12-02) */
+/* balance before discount on every line (r[11], sent by the program from V3.3.3; older program -> worked out here) */
+function withGross(rows) {
+  if (!rows.length || rows[rows.length - 1][11] !== undefined) return rows;
+  let off = 0; return rows.map(r => { if (r[9] !== "o") off += +r[8] || 0; const x = r.slice(); x[10] = x[10] || 0; x[11] = (+r[7] || 0) + off; return x; });
+}
+const _wg = new WeakMap();
+function grossRows(rows) { if (!_wg.has(rows)) _wg.set(rows, withGross(rows)); return _wg.get(rows); }
 function stmtRows(kind, id) {
   const per = S.ui.sper || "s"; const isC = kind === "c";
-  if (per === "p" && isC) return ((S.d.cstp || {})[id]) || [];
-  const rows = ((isC ? S.d.cst : S.d.sst) || {})[id] || []; if (per === "s") return rows;
+  if (per === "p" && isC) return grossRows(((S.d.cstp || {})[id]) || []);
+  const rows = grossRows(((isC ? S.d.cst : S.d.sst) || {})[id] || []); if (per === "s") return rows;
   const today = S.d.today || new Date().toISOString().slice(0, 10); const from = per === "m" ? today.slice(0, 8) + "01" : (() => { const d = new Date(today); d.setMonth(d.getMonth() - 3); return d.toISOString().slice(0, 10); })();
   const before = rows.filter(r => r[9] === "o" || (r[0] && r[0] < from)); const after = rows.filter(r => r[9] !== "o" && (!r[0] || r[0] >= from));
-  const ob = before.length ? before[before.length - 1][7] : 0;
-  return [[from, "رصيد أول الفترة", "", 0, 0, 0, 0, ob, 0, "o"], ...after];
+  const lb = before.length ? before[before.length - 1] : null;
+  return [[from, "رصيد أول الفترة", "", 0, 0, 0, 0, lb ? lb[7] : 0, 0, "o", 0, lb ? lb[11] : 0], ...after];
 }
 
 /* one invoice in full (owner 2026-12-01): lines, before / after discount, paid, previous and current balance */
@@ -848,27 +855,46 @@ async function shareText(t) {
 
 /* ================================================================= send a document as a picture (owner 2026-12-01)
    The phone draws the invoice / voucher / statement on a canvas (Arabic shaping by the phone itself) and shares it (WhatsApp …). */
-async function shareDoc(what, t, key) {
+async function shareDoc(what, t, key, mode) {
   try {
     await document.fonts.load("700 20px Cairo"); await document.fonts.load("400 20px Cairo");
-    const doc = what === "st" ? stDoc(t, key) : what === "inv" ? invDoc(t, key) : rcpDoc(key); if (!doc) return;
+    const doc = what === "st" ? stDoc(t, key, mode) : what === "inv" ? invDoc(t, key) : rcpDoc(key); if (!doc) return;
     const blob = await drawDoc(doc); const name = doc.file + ".png"; const file = new File([blob], name, { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: doc.title, text: doc.text }); return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); toast("اتحفظت الصورة — ابعتها من الواتساب");
   } catch (e) { if (e && e.name === "AbortError") return; console.error(e); toast("مقدرناش نعمل الصورة"); }
 }
 const N2 = v => nf2.format(Math.round((+v || 0) * 100) / 100);
-function stDoc(kind, id) {
-  const isC = kind === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == id); const rows = stmtRows(kind, id); if (!p) return null;
-  const wd = isC && S.ui.sdisc !== "n";
+/* season of a date for customers ('c') / suppliers ('s') — the program sends every season from V3.3.4 (owner 2026-12-03) */
+function seasonOf(day, kind) {
+  const l = (S.d.ssl || []).filter(x => !x[1] || (x[2] || "cs").includes(kind)); if (l.length < 2) return kind === "c" && !S.d.ssl && S.d.ssn && S.d.ssn.length ? S.d.ssn[0] : "";
+  if (!day) return l[l.length - 1][0];
+  for (let i = l.length - 1; i >= 0; i--) if (!l[i][1] || day >= l[i][1]) return l[i][0];
+  return "";
+}
+const sopOn = i => !S.d.sop || S.d.sop[i] !== 0;
+/* customer statement: net (after discount) or before discount — chosen when sending (owner 2026-12-03) */
+function askStmt(id) {
+  const p = (S.d.cust || []).find(x => x.id == id) || {}; const rows = stmtRows("c", id); const last = rows[rows.length - 1];
+  const net = last ? last[7] : p.b, gr = last ? last[11] : p.b; const def = p.nt === 0 ? "g" : "n";
+  const opt = (m, t, sub, v) => `<div class="li stopt${def === m ? " def" : ""}" onclick="closeSheet(true);shareDoc('st','c',${id},'${m}')"><div class="tx"><div>${t}${def === m ? ` <span class="tag up">المعتاد</span>` : ""}</div><small>${sub}</small></div><b>${money(v)} ج</b></div>`;
+  sheet(`<h2 style="font-size:17px;font-weight:800;margin-bottom:2px">ابعت الكشف بإيه؟</h2><small class="mute">${esc(p.n || "")}</small><div style="margin-top:10px">
+    ${opt("n", "الرصيد الصافي", "الفواتير بعد الخصم + عمود الخصم", net)}
+    ${opt("g", "الرصيد قبل الخصم", "الفواتير بقيمتها الكاملة من غير خصومات", gr)}</div>`);
+}
+function stDoc(kind, id, mode) {
+  const isC = kind === "c"; const p = ((isC ? S.d.cust : S.d.sup) || []).find(x => x.id == id); if (!p) return null;
+  const gross = isC && mode === "g"; const rows = stmtRows(kind, id).filter(r => !gross || r[9] === "o" || r[5] + r[8] > 0.004 || r[5] + r[8] < -0.004 || r[6] > 0.004 || r[3]);
+  const wd = isC && !gross && rows.some(r => r[9] !== "o" && r[8] > 0.004); const B = r => gross ? r[11] : r[7];
   const head = wd ? ["التاريخ", "البيان", "مدين", "خصم", "دائن", "الرصيد"] : ["التاريخ", "البيان", "مدين", "دائن", "الرصيد"];
-  const body = rows.map(r => { const deb = r[9] === "o" ? "" : r[5] ? N2(wd ? r[5] + r[8] : r[5]) : ""; const cr = r[6] ? N2(r[6]) : "";
+  const hl = rows.map(r => r[9] !== "o" && ((r[6] > 0.004 && r[5] <= 0.004) || r[5] + (gross || wd ? r[8] : 0) < -0.004));
+  const body = rows.map(r => { const dv = gross || wd ? r[5] + r[8] : r[5]; const deb = r[9] === "o" || Math.abs(dv) < 0.005 ? "" : N2(dv); const cr = r[6] ? N2(r[6]) : "";
     const desc = (r[2] && r[9] !== "o" ? (r[9] === "p" ? "سند " : r[9] === "n" ? "" : "فاتورة ") + r[2] + " — " : "") + r[1];
-    return wd ? [r[0] || "", desc, deb, r[8] ? N2(r[8]) : "", cr, N2(r[7])] : [r[0] || "", desc, deb, cr, N2(r[7])]; });
-  const bal = rows.length ? rows[rows.length - 1][7] : p.b;
+    return wd ? [r[0] || "", desc, deb, r[8] ? N2(r[8]) : "", cr, N2(B(r))] : [r[0] || "", desc, deb, cr, N2(B(r))]; });
+  const bal = rows.length ? B(rows[rows.length - 1]) : p.b;
   return { file: `كشف_حساب_${p.n}`, title: isC ? "كشف حساب عميل" : "كشف حساب مورد", text: `كشف حساب ${p.n} — الرصيد ${nf.format(bal)} ج`, party: p.n,
-           sub: (S.d.ssn && S.d.ssn.length ? `موسم ${S.d.ssn[0]} · ` : "") + `بتاريخ ${S.d.today || ""}`, head, body, w: wd ? [.15, .37, .13, .1, .12, .13] : [.16, .42, .14, .14, .14],
-           totals: (isC && p.lp ? [["آخر دفعة", `${N2(p.la)} ج — ${p.lp}`]] : []).concat([["الرصيد المستحق", N2(bal) + " ج"]]) };
+           sub: ((sn => sn ? `موسم ${sn} · ` : "")(sopOn(isC ? 1 : 3) ? (isC && (S.ui.sper || "s") === "p" && S.d.ssp ? S.d.ssp[0] : seasonOf("", kind)) : "")) + `بتاريخ ${S.d.today || ""}`, head, body, hl, w: wd ? [.15, .37, .13, .1, .12, .13] : [.16, .42, .14, .14, .14],
+           totals: (isC && p.lp ? [["آخر دفعة", `${N2(p.la)} ج — ${p.lp}`]] : []).concat([[gross ? "الرصيد المستحق (قبل الخصم)" : "الرصيد المستحق", N2(bal) + " ج"]]) };
 }
 function invDoc(t, key) {
   const v = ((t === "s" ? S.d.sid : S.d.pid) || {})[key]; if (!v) return null; const [pid, no, d, lines, prev, cur, pays] = v; const isS = t === "s";
@@ -877,7 +903,7 @@ function invDoc(t, key) {
   const tot = disc ? [["الإجمالي قبل الخصم", N2(gross)], ["الخصم", `(${N2(disc)})`], ["الصافي", N2(gross - disc)]] : [["الإجمالي", N2(gross - disc)]];
   pays.forEach(x => tot.push([`المدفوع (${x[0]})`, `(${N2(x[1])})`])); tot.push(["الرصيد السابق", N2(prev)], ["الرصيد الحالي", N2(cur) + " ج"]);
   return { file: `${ret ? "مرتجع" : "فاتورة"}_${no}_${p.n || ""}`, title: `${ret ? "مرتجع" : isS ? "فاتورة مبيعات" : "فاتورة مشتريات"} رقم ${no}`, text: `${ret ? "مرتجع" : "فاتورة"} ${no} — ${p.n || ""}`,
-           party: p.n || "", sub: `التاريخ ${d}`, head: isS ? ["الصنف", "الكمية", "السعر", "الخصم", "الإجمالي"] : ["الصنف", "الكمية", "السعر", "الإجمالي"],
+           party: p.n || "", sub: `التاريخ ${d}` + ((sn => sn ? ` · موسم ${sn}` : "")(sopOn(isS ? 0 : 2) ? seasonOf(d, isS ? "c" : "s") : "")), head: isS ? ["الصنف", "الكمية", "السعر", "الخصم", "الإجمالي"] : ["الصنف", "الكمية", "السعر", "الإجمالي"],
            body: lines.map(l => isS ? [l[0], l[2] ? N2(Math.abs(l[2])) : "—", l[2] ? N2(l[3]) : "—", l[5] ? N2(Math.abs(l[5])) : "—", N2(Math.abs(l[6]))] : [l[0], l[2] ? N2(Math.abs(l[2])) : "—", l[2] ? N2(l[3]) : "—", N2(Math.abs(l[6]))]),
            w: isS ? [.42, .13, .14, .13, .18] : [.5, .15, .15, .2], totals: tot };
 }
@@ -897,8 +923,9 @@ async function drawDoc(doc) {
   txt(doc.party, W - P, 208, 28, G, 700); txt(doc.sub, P, 208, 20, "#5F6F6A", 400, "left");
   let y = 236; const cols = doc.w.map(f => f * (W - 2 * P)); const xs = []; let x = W - P; for (const w of cols) { xs.push([x, w]); x -= w; }
   c.fillStyle = "#EEF4F1"; c.fillRect(P, y, W - 2 * P, rowH); doc.head.forEach((h, j) => txt(h, xs[j][0] - 10, y + 31, 19, G, 700, "right", xs[j][1] - 16)); y += rowH;
-  rows.forEach((r, i) => { if (i % 2) { c.fillStyle = "#F8FAF9"; c.fillRect(P, y, W - 2 * P, rowH); }
-    r.forEach((v, j) => txt(v, xs[j][0] - 10, y + 30, 18, "#13241F", j === r.length - 1 ? 700 : 400, "right", xs[j][1] - 16)); y += rowH; });
+  rows.forEach((r, i) => { const red = doc.hl && doc.hl[i]; if (red || i % 2) { c.fillStyle = red ? "#FDECEC" : "#F8FAF9"; c.fillRect(P, y, W - 2 * P, rowH); }
+    if (red) { c.fillStyle = "#E5484D"; c.fillRect(W - P - 5, y, 5, rowH); }
+    r.forEach((v, j) => txt(v, xs[j][0] - 10, y + 30, 18, red && j > 1 && j < r.length - 1 && v ? "#B42318" : "#13241F", j === r.length - 1 ? 700 : 400, "right", xs[j][1] - 16)); y += rowH; });
   c.strokeStyle = G; c.lineWidth = 2; c.beginPath(); c.moveTo(P, y + 4); c.lineTo(W - P, y + 4); c.stroke(); y += 18;
   doc.totals.forEach(([k, v], i) => { const last = i === doc.totals.length - 1 && doc.totals.length > 1 || doc.totals.length === 1;
     if (last) { c.fillStyle = G; c.fillRect(P, y, W - 2 * P, 52); txt(k, W - P - 16, y + 35, 22, "#fff", 700); txt(v, P + 16, y + 35, 24, GOLD, 700, "left"); }
