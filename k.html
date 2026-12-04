@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#042C25">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>كشف الحساب</title>
+<script>/* short links «/k/<name>#<secret>» are served by 404.html: point the fonts at the site folder */
+(function () { var p = location.pathname, i = p.indexOf("/k/"); if (i >= 0) document.write('<base href="' + p.slice(0, i + 1) + '">'); })();</script>
+<style>
+@font-face{font-family:Cairo;src:url(Cairo-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Cairo;src:url(Cairo-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Cairo;src:url(Cairo-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{--g:#042C25;--g2:#118060;--ink:#13241F;--mute:#5F6F6A;--line:#E6ECE9;--bg:#F3F5F4;--red:#B42318;--redbg:#FDECEC}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);font-family:Cairo,system-ui,sans-serif;color:var(--ink)}
+body{min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.hd{background:linear-gradient(160deg,#0E5546,#042C25);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 18px 74px}
+.co{display:flex;align-items:center;gap:12px}
+.lg{width:52px;height:52px;border-radius:14px;background:#fff;color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;overflow:hidden;flex:none}
+.lg img{width:100%;height:100%;object-fit:contain}
+.co b{font-size:17px;display:block;line-height:1.3}.co small{font-size:12px;opacity:.78}
+.hi{margin-top:18px;font-size:14px;opacity:.82}.nm{font-size:24px;font-weight:800;line-height:1.3}
+.wrap{max-width:560px;margin:0 auto}
+.bal{margin:-56px 14px 0;background:#fff;border-radius:22px;padding:16px 18px;box-shadow:0 10px 26px rgba(4,44,37,.14);position:relative}
+.bal small{color:var(--mute);font-size:13px}.bal .v{font-size:34px;font-weight:800;color:var(--g);line-height:1.35}
+.bal .r{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);border-top:1px dashed #DCE5E1;margin-top:8px;padding-top:8px}
+.bal .r b{color:var(--ink);display:block;font-size:14px}
+.tabs{display:flex;gap:6px;margin:14px 14px 8px}
+.tabs button{flex:1;border:1px solid rgba(14,107,80,.2);background:#E2F0E9;color:#0E4A3D;font:700 14px Cairo,sans-serif;border-radius:14px;padding:9px 4px;cursor:pointer}
+.tabs button.on{background:linear-gradient(160deg,#118060,#042C25);color:#fff;border-color:transparent}
+.card{margin:0 14px 10px;background:#fff;border-radius:18px;padding:6px 12px;box-shadow:0 2px 10px rgba(4,44,37,.05)}
+.mh{font-size:13px;font-weight:800;color:var(--mute);margin:14px 18px 6px}
+.it{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid #EEF2F0;font-size:13px}
+.it:last-child{border:0}
+.it .d{width:38px;text-align:center;font-size:11px;color:var(--mute);line-height:1.2;flex:none}.it .d b{display:block;font-size:16px;color:var(--ink)}
+.it .t{flex:1;min-width:0}.it .t b{font-size:14px;display:block}.it .t small{color:var(--mute);font-size:11.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .a{text-align:left;font-weight:800;font-size:14px;white-space:nowrap}.it .a small{display:block;color:#8A9893;font-weight:400;font-size:11px}
+.it.down{background:var(--redbg);border-radius:12px;padding:10px 8px;margin:3px 0;border-bottom-color:transparent;box-shadow:inset -3px 0 0 #E5484D}
+.it.down .a{color:var(--red)}
+.it.o{color:var(--mute)}
+.inv{margin:0 14px 10px;background:#fff;border-radius:18px;box-shadow:0 2px 10px rgba(4,44,37,.05);overflow:hidden}
+.inv summary{list-style:none;display:flex;justify-content:space-between;align-items:center;padding:13px 14px;font-weight:800;cursor:pointer}
+.inv summary::-webkit-details-marker{display:none}
+.inv summary small{color:var(--mute);font-weight:400;font-size:12px;display:block}
+.inv .ln{padding:0 14px 12px}.inv .tot{display:flex;justify-content:space-between;font-weight:800;color:var(--g);border-top:1px dashed #CBD6D1;padding-top:8px;margin-top:4px}
+.chq{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid #EEF2F0;font-size:13px}
+.chq:last-child{border:0}.chq b{font-size:14px}.chq small{color:var(--mute);display:block;font-size:11.5px}
+.tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 10px;background:#E2F0E9;color:#0E4A3D;margin-top:2px;display:inline-block}
+.tag.r{background:var(--redbg);color:var(--red)}.tag.ok{background:#DCFCE7;color:#15803D}
+.bt{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(243,245,244,0),#F3F5F4 30%);display:flex;gap:10px;max-width:560px;margin:0 auto}
+.bt a,.bt button{flex:1;text-align:center;border:0;border-radius:16px;padding:13px 6px;font:800 15px Cairo,sans-serif;text-decoration:none;cursor:pointer}
+.g{background:linear-gradient(160deg,#118060,#042C25);color:#fff;box-shadow:0 8px 18px rgba(4,44,37,.22)}
+.w{background:#25D366;color:#fff;box-shadow:0 8px 18px rgba(37,211,102,.25)}
+.ft{text-align:center;font-size:11.5px;color:#8A9893;margin:18px 0 8px}
+.msg{margin:60px 24px;text-align:center;color:var(--mute);font-size:15px;line-height:1.9}
+.msg b{display:block;color:var(--g);font-size:19px;margin-bottom:6px}
+.spin{width:40px;height:40px;border-radius:50%;border:4px solid #DCE5E1;border-top-color:var(--g2);margin:90px auto 14px;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.off{background:#FFF4E5;color:#8A5A00;border-radius:12px;padding:8px 12px;margin:10px 14px 0;font-size:12.5px;font-weight:700}
+/* print / save as PDF */
+.pt{display:none}
+@media print{
+  body{background:#fff;padding:0}.hd{padding:18px;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bt,.tabs,.ft,.off,#view{display:none!important}.bal{box-shadow:none;border:1px solid #DCE5E1;margin:-40px 0 0}
+  .pt{display:block;margin-top:14px}
+  .pt table{width:100%;border-collapse:collapse;font-size:11px}.pt th{background:#042C25;color:#fff;padding:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pt td{border-bottom:1px solid #E6ECE9;padding:5px 6px;text-align:center}.pt td.t{text-align:right}
+  .pt tr.down td{background:#FDECEC;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pt .pf{text-align:center;font-size:10px;color:#8A9893;margin-top:10px}
+}
+</style>
+</head>
+<body>
+<div id="root"><div class="spin"></div><div class="msg" style="margin-top:0">جاري فتح كشف الحساب…</div></div>
+<script>
+"use strict";
+const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
+const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
+const nf = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const money = v => nf.format(Math.round((+v || 0) * 100) / 100);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dt = s => `<bdi dir="ltr">${esc(s)}</bdi>`;
+const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const b64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+async function unseal(text, keyB64) {      // keyB64: base64url text or raw bytes
+  const raw = Uint8Array.from(atob(text.slice(4)), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", typeof keyB64 === "string" ? b64u(keyB64) : keyB64, "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12));
+  const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return JSON.parse(await new Response(stream).text());
+}
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const root = document.getElementById("root");
+let D = null, TAB = "st", OFFLINE = false;
+let [BOX, KEY] = (location.hash.slice(1) || "").split(".");
+const sha = async t => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+async function fromToken() {            /* short link: one secret gives the box (sha256 "tzk1|t", 40 hex) and the key (sha256 "tzk1-key|t") */
+  if (!BOX || KEY) return;
+  const t = BOX; BOX = Array.from(await sha("tzk1|" + t)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 40); KEY = await sha("tzk1-key|" + t);
+}
+
+function msg(title, text) { root.innerHTML = `<div class="msg"><b>${esc(title)}</b>${esc(text)}</div>`; }
+
+async function load() {
+  try { await fromToken(); } catch (e) {}
+  if (!BOX || !KEY) return msg("الرابط مش كامل", "اتأكد إنك فتحت الرابط زي ما وصلك بالظبط.");
+  const cacheKey = "tzk_" + BOX;
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/tz_get`, { method: "POST", cache: "no-store",
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: BOX }) });
+    if (!r.ok) throw new Error("net");
+    const rows = await r.json(); const text = rows && rows[0] && rows[0].data;
+    if (!text) return msg("الكشف لسه بيتجهز", "جرّب تفتح الرابط تاني بعد شوية.");
+    if (text === "OFF") { try { localStorage.removeItem(cacheKey); } catch (e) {} return msg("الرابط ده اتوقف", "تواصل مع الشركة علشان تبعتلك رابط جديد."); }
+    D = await unseal(text, KEY); ls.set(cacheKey, text);
+  } catch (e) {
+    const old = ls.get(cacheKey);
+    if (old) { try { D = await unseal(old, KEY); OFFLINE = true; } catch (x) {} }
+    if (!D) return msg(e.message === "net" ? "مفيش اتصال بالإنترنت" : "الرابط مش شغال", e.message === "net" ? "اتأكد من النت وافتح الرابط تاني." : "اتأكد إنك فتحت الرابط زي ما وصلك بالظبط.");
+  }
+  document.title = `كشف حساب ${D.cu.n} — ${D.co.n}`;
+  render();
+}
+
+function stRow(r) {
+  if (r[6] === "o") return `<div class="it o"><div class="d"></div><div class="t"><b>${esc(r[1])}</b><small>${dt(r[0] || "")}</small></div><div class="a">${money(r[5])}</div></div>`;
+  const deb = +r[3] || 0, cr = +r[4] || 0, down = (cr > 0.004 && deb <= 0.004) || deb < -0.004;
+  const day = (r[0] || "").slice(8, 10), mon = r[0] ? MONTHS[+r[0].slice(5, 7) - 1] : "";
+  const title = r[6] === "p" ? (r[1] || "سداد") : r[6] === "i" ? `فاتورة ${esc(r[2])}` : esc(r[1]);
+  const sub = r[6] === "p" ? (r[2] ? `سند قبض ${esc(r[2])}` : "") : r[6] === "i" ? esc(r[1]) : (r[2] ? esc(r[2]) : "");
+  const amt = down ? `−${money(cr > 0.004 ? cr : -deb)}` : money(deb || cr);
+  return `<div class="it${down ? " down" : ""}"><div class="d"><b>${esc(day)}</b>${esc(mon)}</div><div class="t"><b>${r[6] === "p" ? esc(title) : title}</b><small>${sub}</small></div><div class="a"><bdi dir="ltr">${amt}</bdi><small>${money(r[5])}</small></div></div>`;
+}
+
+function render() {
+  const d = D, nmI = (d.co.n || "؟").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(" ");
+  const lg = d.co.lg ? `<img src="${d.co.lg}" alt="">` : esc(nmI);
+  const tabs = [["st", "كشف الحساب"]].concat(d.inv && d.inv.length ? [["inv", "الفواتير"]] : []).concat(d.chq && d.chq.length ? [["chq", "الشيكات"]] : []);
+  if (!tabs.some(t => t[0] === TAB)) TAB = "st";
+  const wa = (d.wa || "").replace(/[^\d+]/g, "").replace(/^0/, "20").replace(/^\+/, "");
+  const waTxt = encodeURIComponent(`السلام عليكم، معاكم ${d.cu.n} — بخصوص كشف الحساب.`);
+  let body = "";
+  if (TAB === "st") {
+    const groups = []; let cur = null;
+    for (const r of [...d.rows].reverse()) { const m = r[6] === "o" ? "o" : (r[0] || "").slice(0, 7) || "—"; if (!cur || cur.m !== m) { cur = { m, rows: [] }; groups.push(cur); } cur.rows.push(r); }
+    body = groups.map(g => `${g.m === "o" ? "" : `<div class="mh">${g.m === "—" ? "" : MONTHS[+g.m.slice(5, 7) - 1] + " " + g.m.slice(0, 4)}</div>`}<div class="card">${g.rows.map(stRow).join("")}</div>`).join("") || `<div class="msg">مفيش حركات في الكشف</div>`;
+  } else if (TAB === "inv") {
+    body = d.inv.map((v, i) => `<details class="inv"${i === 0 ? " open" : ""}><summary><span>فاتورة ${esc(v.no)}<small>${dt(v.d)}</small></span><span>${money(v.t)} ج ›</span></summary>
+      <div class="ln">${v.l.map(x => `<div class="it"><div class="t"><b>${esc(x[0])}</b><small>${money(x[1])} × ${money(x[2])}${x[3] ? ` · خصم ${money(x[3])}` : ""}</small></div><div class="a">${money(x[4])}</div></div>`).join("")}
+      <div class="tot"><span>الإجمالي</span><span>${money(v.t)} ج</span></div></div></details>`).join("");
+  } else {
+    body = `<div class="card">${d.chq.map(c => { const done = c[4] === "محصل", bad = c[4] === "مرتد" || c[4] === "مرتد له";
+      return `<div class="chq"><div><b>${esc(c[1] || "شيك")} · ${esc(c[0])}</b><small>استحقاق ${dt(c[3] || "—")}</small></div><div style="text-align:left"><b>${money(c[2])} ج</b><br><span class="tag${done ? " ok" : bad ? " r" : ""}">${esc(done ? "اتحصّل" : bad ? "مرتد" : c[4] === "مباع" ? "اتصرف" : "تحت التحصيل")}</span></div></div>`; }).join("")}</div>`;
+  }
+  const lp = d.lp && d.lp.length ? `<div>آخر دفعة<b>${money(d.lp[0])} ج</b></div><div>بتاريخ<b>${dt(d.lp[1] || "—")}</b></div>` : "";
+  const printRows = d.rows.map(r => { const deb = +r[3] || 0, cr = +r[4] || 0, down = r[6] !== "o" && ((cr > 0.004 && deb <= 0.004) || deb < -0.004);
+    return `<tr class="${down ? "down" : ""}"><td>${esc(r[0] || "")}</td><td class="t">${esc(r[6] === "i" ? "فاتورة " + r[2] + " — " + r[1] : r[1])}</td><td>${r[6] === "o" ? "" : deb ? money(deb) : ""}</td><td>${cr ? money(cr) : ""}</td><td><b>${money(r[5])}</b></td></tr>`; }).join("");
+  root.innerHTML = `<div class="wrap">
+    <div class="hd"><div class="co"><span class="lg">${lg}</span><div><b>${esc(d.co.n)}</b><small>${esc([d.co.ad, d.co.ph].filter(Boolean).join(" · "))}</small></div></div>
+      <div class="hi">أهلاً بيك 👋</div><div class="nm">${esc(d.cu.n)}</div></div>
+    <div class="bal"><small>${d.bal < -0.5 ? "رصيد لكم عندنا" : "رصيدك المستحق"}${d.mode === "g" ? " (قبل الخصم)" : ""}${d.ssn ? " · موسم " + esc(d.ssn) : ""}</small>
+      <div class="v">${money(Math.abs(d.bal))} ج</div><div class="r">${lp}<div>محدّث<b>${dt(d.at)}</b></div></div></div>
+    ${OFFLINE ? `<div class="off">⚠️ مفيش نت — دي آخر نسخة اتفتحت على الموبايل ده</div>` : ""}
+    <div class="tabs">${tabs.length > 1 ? tabs.map(t => `<button class="${t[0] === TAB ? "on" : ""}" onclick="TAB='${t[0]}';render();scrollTo(0,0)">${t[1]}</button>`).join("") : ""}</div>
+    <div id="view">${body}</div>
+    <div class="pt"><table><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>${printRows}</table><div class="pf">بتقنية تِكزه · حلول ذكية لإدارة أعمالك المالية</div></div>
+    <div class="ft">بتقنية تِكزه · حلول ذكية لإدارة أعمالك المالية</div></div>
+    <div class="bt"><button class="g" onclick="print()">📄 حفظ PDF</button>${wa ? `<a class="w" href="https://wa.me/${esc(wa)}?text=${waTxt}" target="_blank" rel="noopener">💬 تواصل معانا</a>` : ""}</div>`;
+}
+load();
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.3.8";
+const VERSION = "1.4.0";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -240,7 +240,130 @@ async function pull(manual) {
     }
     S.online = keyErr; S.err = S.err === "gone" ? "gone" : keyErr ? "key" : "net";
     if (manual) toast(S.err === "key" ? "مستني المفتاح الجديد من البرنامج" : S.err === "gone" ? "الموبايل محتاج تفعيل" : "مفيش إنترنت — بتعرض آخر بيانات");
-  } finally { S.loading = false; render(); }
+  } finally { S.loading = false; render(); flushOut(); }
+}
+
+/* ================================================================= «تحصيل / صرف من الموبايل» (2026-12-04)
+   The receipt is kept on the phone (outbox, per company), sealed with the company's data key and handed to the inbox when online.
+   The main PC records it once and the next data shows ✓ + the official number (S.d.mdone). */
+const outKey = () => "tz.out." + ((S.cfg && S.cfg.b) || "");
+function outbox() { try { return JSON.parse(ls.get(outKey(), "[]")) || []; } catch (e) { return []; } }
+function saveOut(l) { ls.set(outKey(), JSON.stringify(l)); }
+function outState(o) { const dn = (S.d && S.d.mdone || {})[o.id]; return dn ? (dn[0] === "ok" ? ["ok", dn[1]] : ["bad", dn[1]]) : [o.st === "sent" ? "sent" : "q", ""]; }
+function pendFor(kind, id) { return outbox().filter(o => o.k === kind && o.pid == id && ["q", "sent"].includes(outState(o)[0])).reduce((a, o) => a + (+o.a || 0), 0); }
+async function sealOut(obj) {
+  const raw = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream("deflate"));
+  const plain = new Uint8Array(await new Response(raw).arrayBuffer()); const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey("raw", b64u(S.cfg.k), "AES-GCM", false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain)); const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+  let bin = ""; for (let i = 0; i < all.length; i += 8192) bin += String.fromCharCode(...all.subarray(i, i + 8192)); return "TZ1." + btoa(bin);
+}
+let _flushing = false;
+async function flushOut() {
+  if (_flushing || !S.cfg || !navigator.onLine) return; const d = dev(); if (!d) return; _flushing = true;
+  try {
+    let l = outbox(), ch = false; const week = Date.now() - 7 * 864e5;
+    for (const o of l) {
+      if (o.st !== "q" || outState(o)[0] !== "q") continue;
+      try { const { st, tmp, at, ...body } = o; await rpc("tz_in_put", { p_box: d.b, p_code: d.code, p_pub: d.pub, p_id: o.id, p_data: await sealOut(body) }); o.st = "sent"; ch = true; }
+      catch (e) { o.err = String(e.message || e).slice(0, 80); ch = true; break; }
+    }
+    const keep = l.filter(o => !(["ok", "bad"].includes(outState(o)[0]) && o.at < week)); if (keep.length !== l.length) { l = keep; ch = true; }
+    if (ch) { saveOut(l); render(); }
+  } finally { _flushing = false; }
+}
+setInterval(flushOut, 45000);
+
+S.pf = null;
+function payStart(kind, id) {
+  const p = ((kind === "c" ? S.d.cust : S.d.sup) || []).find(x => x.id == id); if (!p) return;
+  S.pf = { k: kind, pid: id, pn: p.n, a: "", mi: 0, b: "", r: "", due: "", d: (S.d.today || new Date().toISOString().slice(0, 10)), n: "", ph: "" };
+  push("pay", scrPay);
+}
+const pfSet = (f, v) => { if (S.pf) S.pf[f] = v; };
+function scrPay() {
+  const f = S.pf; if (!f) return scrMissing(); const isC = f.k === "c"; const pm = S.d.pmc || [["نقدي", "نقدي", ""]]; const cur = pm[f.mi] || pm[0]; const chq = cur[1] === "شيك بنكي";
+  return `<div class="screen">${topBar(isC ? "سند قبض" : "سند صرف", f.pn)}<div class="body" style="padding-top:6px">
+    <div class="card"><label class="fl">المبلغ</label><input class="inp big" id="pa" inputmode="decimal" placeholder="0" value="${esc(f.a)}" oninput="pfSet('a', this.value)">
+      <label class="fl">${isC ? "طريقة الدفع / يدخل في" : "طريقة الدفع / يطلع من"}</label>
+      <div class="chips wrap">${pm.map((x, i) => `<button class="chip ${i === f.mi ? "on" : ""}" onclick="pfSet('mi', ${i});render()">${esc(x[0])}</button>`).join("")}</div>
+      ${chq ? `<label class="fl">البنك</label><input class="inp" value="${esc(f.b)}" oninput="pfSet('b', this.value)" placeholder="البنك الأهلي">
+        <label class="fl">رقم الشيك</label><input class="inp" inputmode="numeric" value="${esc(f.r)}" oninput="pfSet('r', this.value)">
+        <label class="fl">تاريخ الاستحقاق</label><input class="inp" type="date" value="${esc(f.due)}" oninput="pfSet('due', this.value)">
+        ${isC ? `<label class="photo">${f.ph ? `<img src="${f.ph}">` : "📷 صوّر الشيك (اختياري)"}<input type="file" accept="image/*" capture="environment" hidden onchange="payPhoto(this)"></label>` : ""}`
+      : `<label class="fl">رقم العملية / ملاحظة الدفع (اختياري)</label><input class="inp" value="${esc(f.r)}" oninput="pfSet('r', this.value)">`}
+      <label class="fl">التاريخ</label><input class="inp" type="date" value="${esc(f.d)}" oninput="pfSet('d', this.value)">
+      <label class="fl">ملاحظة</label><input class="inp" value="${esc(f.n)}" oninput="pfSet('n', this.value)" placeholder="${isC ? "من الحاج محمود — دفعة ديسمبر" : "دفعة من الحساب"}">
+      <button class="btn" style="width:100%;margin-top:14px" onclick="paySave()">✔ حفظ السند</button>
+      <p class="mute" style="font-size:12px;margin-top:8px;text-align:center">بيتسجل حتى من غير نت، وبيتبعت للبرنامج لوحده أول ما النت يرجع</p></div>
+  </div></div>`;
+}
+async function payPhoto(inp) {
+  const fl = inp.files && inp.files[0]; if (!fl) return;
+  try {
+    const img = await createImageBitmap(fl); const sc = Math.min(1, 1100 / Math.max(img.width, img.height));
+    const cv = document.createElement("canvas"); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    S.pf.ph = cv.toDataURL("image/jpeg", 0.62); render();
+  } catch (e) { toast("مقدرناش نقرا الصورة"); }
+}
+function paySave() {
+  const f = S.pf; const a = parseFloat(String(f.a).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/,/g, ""));
+  if (!(a > 0)) return toast("اكتب المبلغ");
+  const pm = (S.d.pmc || [["نقدي", "نقدي", ""]])[f.mi] || ["نقدي", "نقدي", ""]; const chq = pm[1] === "شيك بنكي";
+  if (chq && (!f.r || !f.due)) return toast("اكتب رقم الشيك وتاريخ الاستحقاق");
+  const n = (+ls.get("tz.outn", "0") || 0) + 1; ls.set("tz.outn", String(n));
+  const o = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12)), k: f.k, pid: f.pid, pn: f.pn, a,
+              m: pm[1], b: chq ? f.b : pm[2], r: f.r, due: chq ? f.due : "", d: f.d, n: f.n, ph: chq ? f.ph : "", at: Date.now(), st: "q", tmp: "M-" + String(n).padStart(4, "0") };
+  const l = outbox(); l.unshift(o); saveOut(l); S.pf = null; S.lastOut = o.id;
+  S.stack.pop(); push("outd", () => scrOutDone(o.id)); flushOut();
+}
+function outRow(o) {
+  const [st, no] = outState(o); const tag = st === "ok" ? `<span class="tag up">✓ ${o.k === "c" ? "سند قبض" : "سند صرف"} ${esc(no)}</span>` : st === "bad" ? `<span class="tag dn">✗ ${esc(no)}</span>` : `<span class="tag am">⏳ ${st === "sent" ? "وصل — مستني البرنامج" : "مستني النت"}</span>`;
+  return `<div class="li" onclick="push('outd', () => scrOutDone('${o.id}'))"><span class="av">${ic("receipt", 18)}</span><div class="tx"><div>${esc(o.pn)} · ${money(o.a)}</div><small>${o.k === "c" ? "تحصيل" : "صرف"} · ${esc(o.m)} · ${esc(dShort(o.d))}</small></div>${tag}</div>`;
+}
+function scrOutDone(id) {
+  const o = outbox().find(x => x.id === id); if (!o) return scrMissing(); const [st, no] = outState(o); const isC = o.k === "c";
+  return `<div class="screen">${topBar(isC ? "سند قبض" : "سند صرف", o.pn)}<div class="body" style="padding-top:6px">
+    <div class="card" style="text-align:center;padding:18px"><div style="font-size:40px">🧾</div><b style="font-size:17px">${st === "ok" ? `${isC ? "سند قبض" : "سند صرف"} رقم ${esc(no)}` : `سند مؤقت ${esc(o.tmp)}`}</b>
+      <div class="mute">${esc(o.pn)} · ${esc(o.m)}${o.b ? " · " + esc(o.b) : ""}</div><div style="font-size:30px;font-weight:800;color:var(--g,#042C25);margin:6px 0">${money(o.a)} ج</div>
+      ${st === "ok" ? `<span class="tag up">✓ اتسجل في البرنامج</span>` : st === "bad" ? `<span class="tag dn">✗ البرنامج رفضه: ${esc(no)}</span>` : `<span class="tag am">⏳ ${st === "sent" ? "وصل — البرنامج هيسجّله أول ما يشتغل" : "مستني النت — هيتبعت لوحده"}</span>`}
+      ${o.ph ? `<img src="${o.ph}" style="width:100%;border-radius:12px;margin-top:10px">` : ""}</div>
+    ${isC ? `<button class="btn" style="width:100%;background:#25D366" onclick="shareOut('${o.id}')">${ic("wa", 18)} ابعت صورة السند للعميل</button>` : ""}
+    <div class="card" style="margin-top:12px"><h3>آخر السندات من الموبايل ده</h3>${outbox().slice(0, 8).map(outRow).join("")}</div>
+  </div></div>`;
+}
+async function shareOut(id) {
+  const o = outbox().find(x => x.id === id); if (!o) return; const [st, no] = outState(o);
+  const doc = { file: `سند_قبض_${st === "ok" ? no : o.tmp}`, title: st === "ok" ? `سند قبض رقم ${no}` : `سند قبض ${o.tmp}`, text: `سند قبض — ${money(o.a)} ج`, party: o.pn,
+                sub: `التاريخ ${o.d}`, head: ["البيان", "القيمة"], w: [.45, .55], totals: [],
+                body: [["المبلغ", N2(o.a) + " ج"], ["طريقة الدفع", o.m], ["البنك / الحساب", o.b], ["رقم الشيك / المرجع", o.r], ["الاستحقاق", o.due], ["ملاحظة", o.n]].filter(x => x[1]) };
+  try {
+    await document.fonts.load("700 20px Cairo"); const blob = await drawDoc(doc); const file = new File([blob], doc.file + ".png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: doc.title }); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.append(a); a.click(); a.remove();
+  } catch (e) { if (!(e && e.name === "AbortError")) toast("مقدرناش نعمل الصورة"); }
+}
+const open_outbox = () => push("outl", () => `<div class="screen">${topBar("سندات من الموبايل", "")}<div class="body" style="padding-top:4px"><div class="card">${outbox().map(outRow).join("") || `<div class="empty">لسه مفيش سندات اتسجلت من الموبايل ده</div>`}</div></div></div>`);
+
+/* «محتاج تتصرف النهارده» (2026-12-04): only what needs action, each with its button */
+function todayCard(d, k) {
+  const t = d.today || ""; const items = [];
+  const due = (d.chq || []).map((c, i) => [c, i]).filter(([c]) => c[10] && c[10] <= t && c[2] - c[3] > 0.004 && !["محصل", "مباع", "مرتد", "مرتد له"].includes(c[8]));
+  due.slice(0, 2).forEach(([c, i]) => items.push(`<div class="li"><span class="av" style="background:#FDECEC;color:#B42318">${ic("cheque", 18)}</span><div class="tx"><div>شيك ${money(c[2] - c[3])} — ${esc(c[1])}</div><small>${c[10] < t ? "متأخر من " + esc(dShort(c[10])) : "مستحق النهارده"} · ${esc(c[4] || "")}</small></div><button class="go" onclick="chqSheet(${i})">تفاصيل</button></div>`));
+  if (due.length > 2) items.push(`<div class="li"><span class="av">${ic("cheque", 18)}</span><div class="tx"><div>${due.length - 2} شيكات تانية مستحقة</div></div><button class="go" onclick="tab('chq')">عرض</button></div>`);
+  (d.cust || []).filter(c => c.lim > 0 && c.b > c.lim + 0.5).slice(0, 2).forEach(c => {
+    const ph = (c.ph || "").replace(/[^\d+]/g, ""), wa = ph ? ph.replace(/^0/, "20").replace(/^\+/, "") : "";
+    const m = encodeURIComponent(`السلام عليكم ${c.n}،\nبرجاء العلم إن رصيد حسابكم لدى ${d.company || ""} وصل ${nf.format(c.b)} ج.\nنرجو التكرم بالسداد، وشكراً لحضرتكم.`);
+    items.push(`<div class="li"><span class="av" style="background:#FFF4E5;color:#B45309">${ic("alert", 18)}</span><div class="tx" onclick="open_cust(${c.id})"><div>${esc(c.n)} عدّى حد الائتمان</div><small>${money(c.b)} من ${money(c.lim)}</small></div>${wa ? `<a class="go w" href="https://wa.me/${esc(wa)}?text=${m}" target="_blank">تذكير</a>` : `<button class="go" onclick="open_cust(${c.id})">فتح</button>`}</div>`);
+  });
+  const old = (d.cust || []).filter(c => c.ag && c.ag[3] > 0.5); if (old.length) items.push(`<div class="li"><span class="av" style="background:#FFF4E5;color:#B45309">${ic("alert", 18)}</span><div class="tx"><div>${old.length} عملاء عليهم فلوس +90 يوم</div><small>إجمالي ${money(old.reduce((a, c) => a + c.ag[3], 0))} ج</small></div><button class="go" onclick="oldSheet()">عرض</button></div>`);
+  const low = (d.stk || []).filter(x => ["low", "out", "neg"].includes(x[6]) && x[5] > 0); if (low.length) items.push(`<div class="li"><span class="av" style="background:#E6EEFB;color:#2C5BA8">${ic("box", 18)}</span><div class="tx"><div>${low.length} أصناف قرّبت تخلص</div><small>${esc(low.slice(0, 3).map(x => x[1]).join(" · "))}</small></div><button class="go" onclick="S.ui.sf='low';saveUi();tab('stock')">عرض</button></div>`);
+  const pend = outbox().filter(o => ["q", "sent"].includes(outState(o)[0])); if (pend.length) items.push(`<div class="li"><span class="av" style="background:#FFF4E5;color:#B45309">⏳</span><div class="tx"><div>${pend.length} سند من الموبايل مستني</div><small>${money(pend.reduce((a, o) => a + o.a, 0))} ج</small></div><button class="go" onclick="open_outbox()">عرض</button></div>`);
+  return items.length ? `<div class="card today"><h3>⚡ محتاج تتصرف النهارده</h3>${items.join("")}</div>` : "";
+}
+function oldSheet() {
+  const old = (S.d.cust || []).filter(c => c.ag && c.ag[3] > 0.5).sort((a, b) => b.ag[3] - a.ag[3]);
+  sheet(`<h2 style="font-size:17px;font-weight:800;margin-bottom:6px">عملاء عليهم فلوس من أكتر من 90 يوم</h2>${old.map(c => `<div class="li" onclick="closeSheet(true);open_cust(${c.id})"><span class="av">${esc(initial(c.n))}</span><div class="tx"><div>${esc(c.n)}</div><small>الرصيد ${money(c.b)}</small></div><div class="vl"><b class="dn">${money(c.ag[3])}</b><small>+90 يوم</small></div></div>`).join("")}`);
 }
 
 /* ================================================================= derived numbers */
@@ -354,6 +477,8 @@ function scrHome() {
   <div class="body">
     ${!S.online && S.d ? `<div class="ban warn">${ic("cloudoff", 18)}<div>إنت أوفلاين دلوقتي. كل اللي قدامك محفوظ على الموبايل، وهيتحدّث لوحده أول ما النت يرجع.</div></div>` : ""}
     ${liqCard(d, k)}
+    <div class="hsearch" onclick="open_search()">${ic("search", 18, "var(--mute)")}<span>دوّر على عميل، فاتورة، شيك، صنف…</span></div>
+    ${todayCard(d, k)}
     <div class="g2">
       <div class="kpi"><small>مبيعات النهارده</small><b>${money(k.sales)}</b><i>${gy === null ? "—" : `<span class="tag ${gy >= 0 ? "up" : "dn"}">${gy >= 0 ? "▲" : "▼"} ${Math.abs(gy)}%</span> عن امبارح`}</i></div>
       <div class="kpi"><small>تحصيل النهارده</small><b class="up">${money(k.coll)}</b><i>نقدي وشيكات وتحويلات</i></div>
@@ -448,9 +573,11 @@ function partyScreen(kind, id) {
       <div class="bal"><div><small class="mute">${p.b < -0.5 ? "رصيد له عندنا" : "الرصيد المستحق"}</small><br><b class="${p.b > 0.5 ? (isC ? "dn" : "am") : "up"}">${money(Math.abs(p.b))} <span style="font-size:15px">ج</span></b></div>
         ${isC && p.lim > 0 ? `<div style="text-align:left"><small class="mute">حد الائتمان ${money(p.lim)}</small><div class="lim" style="width:120px"><span style="width:${lim}%;background:${lim >= 90 ? "var(--dn)" : lim >= 70 ? "var(--am)" : "var(--up)"}"></span></div><small class="mute">${lim}%</small></div>` : ""}</div>
       <div class="actions">
+        ${S.d.mcol ? `<button class="act pay" onclick="payStart('${kind}', ${p.id})">${ic("receipt", 20)}${isC ? "تحصيل" : "صرف"}</button>` : ""}
         <a class="act" ${ph ? `href="tel:${esc(ph)}"` : `onclick="toast('مفيش رقم موبايل متسجل')"`}>${ic("phone", 20)}اتصال</a>
         <a class="act wa" ${wa ? `href="https://wa.me/${esc(wa)}?text=${msg}" target="_blank"` : `onclick="toast('مفيش رقم موبايل متسجل')"`}>${ic("wa", 20)}واتساب</a>
-        <button class="act" onclick="shareText(decodeURIComponent('${msg}'))">${ic("share", 20)}مشاركة</button></div></div>
+        <button class="act" onclick="shareText(decodeURIComponent('${msg}'))">${ic("share", 20)}مشاركة</button>${isC ? `<button class="act${p.lk ? " lk" : ""}" onclick="linkSheet(${p.id})">${ic("link", 20)}الرابط</button>` : ""}</div></div>
+    ${(pv => pv > 0.004 ? `<div class="ban warn" onclick="open_outbox()"><span>⏳</span><div><b>${isC ? "تحصيل" : "صرف"} من الموبايل مستني البرنامج: <bdi>${money(pv)} ج</bdi></b><br>الرصيد بعده: <bdi>${money(p.b - pv)} ج</bdi></div></div>` : "")(pendFor(kind, p.id))}
     <div class="g3">
       <div class="kpi"><small>${isC ? "المبيعات" : "المشتريات"}</small><b style="font-size:15px">${money(p.s)}</b></div>
       <div class="kpi"><small>${isC ? "التحصيلات" : "المدفوع"}</small><b style="font-size:15px" class="up">${money(p.p)}</b></div>
@@ -542,7 +669,7 @@ function scrMore() {
   <div class="body" style="padding-top:4px">
     <div class="tiles">${tile("open_tr()", "bank", "الخزنة والبنوك", "#0B6B53")}${tile("tab('stock')", "box", "المخزن", "#A4691A")}${tile("open_inv()", "doc", "الفواتير", "#2C5BA8")}
       ${tile("open_rep()", "chart", "التقارير", "#7A4FB5")}${tile("open_prod()", "factory", "الإنتاج", "#0E7C86")}${tile("open_alerts()", "bell", "التنبيهات", "#B4432F", k.alerts)}
-      ${tile("open_settings()", "gear", "الإعدادات", "#4F625B")}</div>
+      ${tile("open_settings()", "gear", "الإعدادات", "#4F625B")}${S.d.mcol || outbox().length ? tile("open_outbox()", "receipt", "سندات الموبايل", "#B45309") : ""}</div>
     <div class="card"><div class="row">${ic("cloud", 18, "var(--up)")}<div class="sp"><b style="font-size:13.5px">آخر بيانات من البرنامج</b><br><small class="mute">${esc(dLong(S.d.at))} · ${esc(clock(S.d.at))} (${ago(S.d.at)})</small></div>
       <button class="chip" onclick="pull(true)">تحديث</button></div></div>
   </div>${nav()}</div>`;
@@ -873,6 +1000,22 @@ function seasonOf(day, kind) {
   return "";
 }
 const sopOn = i => !S.d.sop || S.d.sop[i] !== 0;
+/* «رابط كشف الحساب» (2026-12-04): the customer's own secret link, made / stopped in the program; the phone shares it */
+function linkSheet(id) {
+  const p = (S.d.cust || []).find(x => x.id == id) || {};
+  if (!p.lk) return sheet(`<h2 style="font-size:17px;font-weight:800">🔗 رابط كشف الحساب</h2><p class="mute" style="margin:8px 0 4px;line-height:1.9">لسه مفيش رابط للعميل ده.<br>اعمله من البرنامج على الكمبيوتر: <b>كشف حساب العميل ← 🔗 رابط الكشف</b>، وبعد أول مزامنة هيظهر هنا تبعته على طول.</p>`);
+  const ph = (p.ph || "").replace(/[^\d+]/g, ""), wa = ph ? ph.replace(/^0/, "20").replace(/^\+/, "") : "";
+  const txt = `السلام عليكم ${p.n}،\nده رابط كشف حسابكم لدى ${S.d.company || ""}، تقدروا تفتحوه في أي وقت وتلاقوا رصيدكم وفواتيركم محدّثة:\n${p.lk}`;
+  sheet(`<h2 style="font-size:17px;font-weight:800">🔗 رابط كشف الحساب</h2><small class="mute">العميل يفتحه في أي وقت ويلاقي كشفه محدّث</small>
+    <div class="lkurl">${esc(p.lk)}</div>
+    <div style="display:flex;gap:8px">${wa ? `<a class="btn" style="flex:1;background:#25D366" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(txt)}" target="_blank">${ic("wa", 18)} ابعته واتساب</a>` : ""}
+      <button class="btn" style="flex:1" onclick="copyLink(${p.id})">📋 نسخ</button></div>
+    <p class="mute" style="font-size:12px;margin-top:10px">الإيقاف وتغيير الإعدادات من البرنامج على الكمبيوتر.</p>`);
+}
+async function copyLink(id) {
+  const p = (S.d.cust || []).find(x => x.id == id) || {};
+  try { await navigator.clipboard.writeText(p.lk); toast("الرابط اتنسخ"); } catch (e) { shareText(p.lk); }
+}
 /* customer statement: net (after discount) or before discount — chosen when sending (owner 2026-12-03) */
 function askStmt(id) {
   const p = (S.d.cust || []).find(x => x.id == id) || {}; const rows = stmtRows("c", id); const last = rows[rows.length - 1];
