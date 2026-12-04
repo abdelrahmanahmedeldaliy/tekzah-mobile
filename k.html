@@ -56,6 +56,10 @@ body{min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .g{background:linear-gradient(160deg,#118060,#042C25);color:#fff;box-shadow:0 8px 18px rgba(4,44,37,.22)}
 .w{background:#25D366;color:#fff;box-shadow:0 8px 18px rgba(37,211,102,.25)}
 .ft{text-align:center;font-size:11.5px;color:#8A9893;margin:18px 0 8px}
+.brand{margin:22px 14px 8px;border-radius:20px;padding:18px 16px 16px;text-align:center;background:#fff;border:1px solid #E6ECE9;box-shadow:0 4px 14px rgba(4,44,37,.06)}
+.brand img{width:58px;height:58px;object-fit:contain;display:block;margin:0 auto 6px}
+.brand b{display:block;font-size:15px;font-weight:800;letter-spacing:2.5px;direction:ltr;color:#042C25}
+.brand span{display:block;font-size:12.5px;color:#5F6F6A;margin-top:2px}
 .msg{margin:60px 24px;text-align:center;color:var(--mute);font-size:15px;line-height:1.9}
 .msg b{display:block;color:var(--g);font-size:19px;margin-bottom:6px}
 .spin{width:40px;height:40px;border-radius:50%;border:4px solid #DCE5E1;border-top-color:var(--g2);margin:90px auto 14px;animation:s 1s linear infinite}
@@ -65,7 +69,7 @@ body{min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .pt{display:none}
 @media print{
   body{background:#fff;padding:0}.hd{padding:18px;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .bt,.tabs,.ft,.off,#view{display:none!important}.bal{box-shadow:none;border:1px solid #DCE5E1;margin:-40px 0 0}
+  .bt,.tabs,.ft,.off,.brand,#view{display:none!important}.bal{box-shadow:none;border:1px solid #DCE5E1;margin:-40px 0 0}
   .pt{display:block;margin-top:14px}
   .pt table{width:100%;border-collapse:collapse;font-size:11px}.pt th{background:#042C25;color:#fff;padding:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pt td{border-bottom:1px solid #E6ECE9;padding:5px 6px;text-align:center}.pt td.t{text-align:right}
@@ -167,8 +171,8 @@ function render() {
     ${OFFLINE ? `<div class="off">⚠️ مفيش نت — دي آخر نسخة اتفتحت على الموبايل ده</div>` : ""}
     <div class="tabs">${tabs.length > 1 ? tabs.map(t => `<button class="${t[0] === TAB ? "on" : ""}" onclick="TAB='${t[0]}';render();scrollTo(0,0)">${t[1]}</button>`).join("") : ""}</div>
     <div id="view">${body}</div>
-    <div class="pt"><table><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>${printRows}</table><div class="pf">بتقنية تِكزه · حلول ذكية لإدارة أعمالك المالية</div></div>
-    <div class="ft">بتقنية تِكزه · حلول ذكية لإدارة أعمالك المالية</div></div>
+    <div class="pt"><table><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>${printRows}</table><div class="pf"><img src="tz-logo-color.png" style="width:48px;height:48px;object-fit:contain"><br><b style="letter-spacing:2px;color:#042C25;font-size:13px">TEKZAH SOLUTIONS</b><br>حلول ذكية لإدارة أعمالك المالية</div></div>
+    <div class="brand"><img src="tz-logo-color.png" alt="TEKZAH"><b>TEKZAH SOLUTIONS</b><span>حلول ذكية لإدارة أعمالك المالية</span></div></div>
     <div class="bt"><button class="g" onclick="print()">📄 حفظ PDF</button>${wa ? `<a class="w" href="https://wa.me/${esc(wa)}?text=${waTxt}" target="_blank" rel="noopener">💬 تواصل معانا</a>` : ""}</div>`;
 }
 load();
