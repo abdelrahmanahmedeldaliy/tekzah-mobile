@@ -4,7 +4,7 @@
 "use strict";
 const SB_URL = "https://xjtytnrfhjvmreioaiml.supabase.co";
 const SB_KEY = "sb_publishable_6rAYYRPVIONW3t9lH0ZYRw_JtuyIasj";
-const VERSION = "1.4.0";
+const VERSION = "1.4.1";
 const LS = { cfg: "tz.cfg", data: "tz.data", at: "tz.at", got: "tz.got", pin: "tz.pin", theme: "tz.theme", ui: "tz.ui", push: "tz.push", dev: "tz.dev", profs: "tz.profs", ptypes: "tz.ptypes" };
 /* ---- several companies on one phone (owner 2026-12-02): the active company's keys live in the normal places, the others are kept under tz.p.<box> */
 const PKEYS = ["cfg", "data", "at", "got", "dev", "push", "ptypes"];
@@ -286,13 +286,13 @@ function scrPay() {
   return `<div class="screen">${topBar(isC ? "سند قبض" : "سند صرف", f.pn)}<div class="body" style="padding-top:6px">
     <div class="card"><label class="fl">المبلغ</label><input class="inp big" id="pa" inputmode="decimal" placeholder="0" value="${esc(f.a)}" oninput="pfSet('a', this.value)">
       <label class="fl">${isC ? "طريقة الدفع / يدخل في" : "طريقة الدفع / يطلع من"}</label>
-      <div class="chips wrap">${pm.map((x, i) => `<button class="chip ${i === f.mi ? "on" : ""}" onclick="pfSet('mi', ${i});render()">${esc(x[0])}</button>`).join("")}</div>
+      <div class="pmlist">${pm.map((x, i) => pmRow(x, i, i === f.mi)).join("")}</div>
       ${chq ? `<label class="fl">البنك</label><input class="inp" value="${esc(f.b)}" oninput="pfSet('b', this.value)" placeholder="البنك الأهلي">
         <label class="fl">رقم الشيك</label><input class="inp" inputmode="numeric" value="${esc(f.r)}" oninput="pfSet('r', this.value)">
-        <label class="fl">تاريخ الاستحقاق</label><input class="inp" type="date" value="${esc(f.due)}" oninput="pfSet('due', this.value)">
+        <label class="fl">تاريخ الاستحقاق</label>${dateBox(f.due, "due")}
         ${isC ? `<label class="photo">${f.ph ? `<img src="${f.ph}">` : "📷 صوّر الشيك (اختياري)"}<input type="file" accept="image/*" capture="environment" hidden onchange="payPhoto(this)"></label>` : ""}`
       : `<label class="fl">رقم العملية / ملاحظة الدفع (اختياري)</label><input class="inp" value="${esc(f.r)}" oninput="pfSet('r', this.value)">`}
-      <label class="fl">التاريخ</label><input class="inp" type="date" value="${esc(f.d)}" oninput="pfSet('d', this.value)">
+      <label class="fl">التاريخ</label>${dateBox(f.d, "d")}
       <label class="fl">ملاحظة</label><input class="inp" value="${esc(f.n)}" oninput="pfSet('n', this.value)" placeholder="${isC ? "من الحاج محمود — دفعة ديسمبر" : "دفعة من الحساب"}">
       <button class="btn" style="width:100%;margin-top:14px" onclick="paySave()">✔ حفظ السند</button>
       <p class="mute" style="font-size:12px;margin-top:8px;text-align:center">بيتسجل حتى من غير نت، وبيتبعت للبرنامج لوحده أول ما النت يرجع</p></div>
@@ -1252,3 +1252,26 @@ fitScreen(); addEventListener("resize", fitScreen); addEventListener("orientatio
 document.addEventListener("focusout", () => setTimeout(fixShift, 50));
 window.visualViewport && visualViewport.addEventListener("resize", () => setTimeout(fixShift, 50));
 addEventListener("scroll", fixShift, { passive: true });
+
+/* 1.4.1: iPhone's own date box came out wider than the card and wrote «Dec 2026 4». We show the date ourselves, in Arabic, and keep the
+   real (invisible) date input on top of it, so tapping still opens the iPhone date wheel. */
+const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+function arDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); if (!m) return "اختار التاريخ";
+  const days = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  const wd = days[new Date(+m[1], +m[2] - 1, +m[3]).getDay()];
+  return `${wd} ${+m[3]} ${AR_MONTHS[+m[2] - 1]} ${m[1]}`;                    // owner 2026-12-04: the full date (day name too)
+}
+function dateBox(v, key) {
+  return `<label class="inp dbox"><span>${esc(arDate(v))}</span><i>📅</i>
+    <input type="date" value="${esc(v || "")}" onchange="pfSet('${key}', this.value);this.parentNode.firstChild.textContent=arDate(this.value)" oninput="pfSet('${key}', this.value);this.parentNode.firstChild.textContent=arDate(this.value)"></label>`;
+}
+
+/* 1.4.1 (owner): payment methods as a clear list to pick from — icon + kind + name, the chosen one green with ✓ */
+function pmRow(x, i, on) {
+  const t = String(x[0] || ""); const k = t.includes(":") ? t.split(":")[0].trim() : ""; const name = t.includes(":") ? t.slice(t.indexOf(":") + 1).trim() : t;
+  const ic = x[1] === "شيك بنكي" ? "🧾" : k === "بنك" ? "🏦" : k === "محفظة" ? "📱" : k === "خزنة" || x[1] === "نقدي" ? "💵" : "💳";
+  const sub = x[1] === "شيك بنكي" ? "يتسجل في حافظة الشيكات" : k || x[1] || "";
+  return `<button class="pmrow ${on ? "on" : ""}" onclick="pfSet('mi', ${i});render()"><span class="pmic">${ic}</span>
+    <span class="pmtx"><b>${esc(name)}</b>${sub && sub !== name ? `<small>${esc(sub)}</small>` : ""}</span><span class="pmck">${on ? "✓" : ""}</span></button>`;
+}
